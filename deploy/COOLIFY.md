@@ -1,10 +1,11 @@
 # Coolify deployment runbook
 
 ## Prerequisites
-- Registry resource deployed (deploy/registry/) and reachable at https://registry.example.com.
-- Agent image pushed multi-arch: `registry.example.com/agent-runtime:<AGENT_IMAGE_TAG>`.
-- Control-plane env has `AGENT_REGISTRY` + `AGENT_REGISTRY_USERNAME` + `AGENT_REGISTRY_PASSWORD`
-  (the control plane pulls the private image with these — no host `docker login` needed; see Task 6).
+- A Coolify-managed Postgres on the same destination network as the app.
+- The agent image `agent-runtime:<AGENT_IMAGE_TAG>` in a registry. The default is the
+  public `ghcr.io/appssemble` image, which needs no credentials. For a private
+  registry set `AGENT_REGISTRY` + `AGENT_REGISTRY_USERNAME` + `AGENT_REGISTRY_PASSWORD`
+  (the control plane pulls with these; a host `docker login` is not seen).
 - Provisioning pulls: `AGENT_IMAGE_PULL_POLICY=if-not-present` (default) makes creates
   skip the registry when the image is already on the host; a background sweep pre-pulls
   `AGENT_IMAGE_TAG` every `IMAGE_PREPULL_INTERVAL_SECONDS` (600) so version bumps are
@@ -16,10 +17,20 @@
 - New Resource → Docker Compose.
 - Base Directory: `/`  (build contexts use `../`, so the repo root must be the build root).
 - Compose file: `/deploy/docker-compose.coolify.yml`.
-- Paste env from `deploy/.env.coolify.example` (fill real secrets).
-- Set the domain `agent.example.com` on the `reverse-proxy` service (container port 80).
+- Set the domain on the `reverse-proxy` service (container port 80). Public URLs are
+  derived from it.
+- Set the required env (see `deploy/.env.coolify.example`):
+  - `DATABASE_URL`, `AGENT_IMAGE_TAG`, `SEED_STAFF_EMAIL`
+  - `TRAEFIK_BACKEND_NETWORK` = the resource's destination network.
+  Deploys are blocked while `DATABASE_URL` or `AGENT_IMAGE_TAG` is empty.
+- Leave the secrets unset. On the first deploy Coolify generates and keeps
+  `SERVICE_REALBASE64_32_CREDENTIALKEY`, `SERVICE_REALBASE64_32_CONNECTORSKEY`,
+  `SERVICE_HEX_64_SEARXNG` and `SERVICE_PASSWORD_ADMIN`. Setting the plain variable
+  (e.g. `CREDENTIAL_ENCRYPTION_KEY`) overrides the generated one. Never change either
+  encryption key once data exists.
 - Confirm the control-plane service has the Docker socket mount allowed.
-- Deploy.
+- Deploy, then sign in with `SEED_STAFF_EMAIL` and the `SERVICE_PASSWORD_ADMIN` value.
+  You must change the password on first sign-in.
 
 ## Proxy/SearXNG config sanity (baked, not bind-mounted)
 The declawed Traefik and SearXNG ship their config baked into their images

@@ -1,11 +1,16 @@
 # App stack for Coolify (single Docker Compose resource). Differences vs the
 # production compose:
 #   - No ACME Traefik; the bundled proxy is "declawed" (HTTP :80, file provider)
-#     and Coolify's proxy terminates TLS and forwards ${PUBLIC_HOST} here.
+#     and Coolify's proxy terminates TLS and forwards the public domain here.
 #   - Services carry NO traefik labels (file-provider routing) so Coolify's proxy
 #     does not also try to claim them.
 #   - Healthchecks on the app services so Coolify reports real status.
 #   - Per-agent resources are env-tunable (control plane reads AGENT_* envs).
+#   - Secrets fall back to values Coolify generates once and keeps
+#     (SERVICE_REALBASE64_*, SERVICE_HEX_*, SERVICE_PASSWORD_*), so a fresh deploy
+#     only needs DATABASE_URL, AGENT_IMAGE_TAG and SEED_STAFF_EMAIL. Setting the
+#     plain variable (e.g. CREDENTIAL_ENCRYPTION_KEY) always wins over the fallback.
+#   - Public URLs default to the domain set on the reverse-proxy service.
 # Networks keep their FIXED literal names + internal:true so the control plane can
 # attach agents to "agent-runtime-internal" and the egress chokepoint is preserved.
 name: agent-runtime
@@ -21,7 +26,7 @@ services:
     image: agent-runtime/egress-proxy:v0.1.0
     restart: unless-stopped
     environment:
-      EGRESS_DENYLIST: ${EGRESS_DENYLIST}
+      EGRESS_DENYLIST: ${EGRESS_DENYLIST:-}
       # Chain agent egress through a rotating proxy (e.g. Webshare). Empty => direct.
       EGRESS_UPSTREAM_PROXY: ${EGRESS_UPSTREAM_PROXY:-}
       EGRESS_UPSTREAM_EXCLUDE: ${EGRESS_UPSTREAM_EXCLUDE:-}
@@ -39,7 +44,7 @@ services:
     # settings.yml is BAKED INTO the image (deploy/searxng/Dockerfile) instead of a
     # bind-mounted ./searxng — same Coolify repo-bind-mount pitfall as the proxy.
     environment:
-      SEARXNG_SECRET: ${SEARXNG_SECRET}
+      SEARXNG_SECRET: ${SEARXNG_SECRET:-${SERVICE_HEX_64_SEARXNG}}
     networks: ["agent-runtime-internal", "agent-runtime-egress"]
 
   control-plane:
@@ -53,12 +58,19 @@ services:
       - "/var/run/docker.sock:/var/run/docker.sock"   # provisions agent containers
     environment:
       # Single canonical connection URL (the one DB secret for the whole stack).
-      DATABASE_URL: ${DATABASE_URL}
-      CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY}
-      AGENT_IMAGE_TAG: ${AGENT_IMAGE_TAG}
+      DATABASE_URL: ${DATABASE_URL:?}
+      # Base64 of 32 random bytes. Never change it once credentials are stored.
+      CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:-${SERVICE_REALBASE64_32_CREDENTIALKEY}}
+      # First admin login, created once on an empty database. The password must be
+      # changed at first login; read the generated one from SERVICE_PASSWORD_ADMIN.
+      SEED_STAFF_EMAIL: ${SEED_STAFF_EMAIL:-}
+      SEED_STAFF_PASSWORD: ${SEED_STAFF_PASSWORD:-${SERVICE_PASSWORD_ADMIN}}
+      SEED_STAFF_NAME: ${SEED_STAFF_NAME:-Admin}
+      AGENT_IMAGE_TAG: ${AGENT_IMAGE_TAG:?}
       EXA_API_KEY: ${EXA_API_KEY:-}
-      # Pull the agent image from the self-hosted registry (Phase 1/2).
-      AGENT_REGISTRY: ${AGENT_REGISTRY}
+      # Registry holding agent-runtime:<AGENT_IMAGE_TAG>. The public GHCR image
+      # needs no credentials; set an empty value for local-only images.
+      AGENT_REGISTRY: ${AGENT_REGISTRY-ghcr.io/appssemble}
       AGENT_REGISTRY_USERNAME: ${AGENT_REGISTRY_USERNAME:-}
       AGENT_REGISTRY_PASSWORD: ${AGENT_REGISTRY_PASSWORD:-}
       # Image pull behavior: if-not-present skips the registry when the tag is
@@ -86,7 +98,6 @@ services:
       AGENT_PIDS_LIMIT: ${AGENT_PIDS_LIMIT:-512}
       WORKFLOW_TRANSFER_MAX_BYTES: ${WORKFLOW_TRANSFER_MAX_BYTES:-524288000}
       CONNECTORS_BASE_URL: http://connectors:8090
-      CONNECTORS_S2S_TOKEN: ${CONNECTORS_S2S_TOKEN:-}
     networks: ["default", "agent-runtime-internal"]
     healthcheck:
       # control-plane mounts the health router with NO /v1 prefix -> the route is
@@ -107,21 +118,20 @@ services:
     environment:
       # Connectors derives its DSN (same server/creds, "connectors" db) from
       # DATABASE_URL in its entrypoint. Set CONNECTORS_DATABASE_URL to override.
-      DATABASE_URL: ${DATABASE_URL}
-      CONNECTORS_MASTER_KEY: ${CONNECTORS_MASTER_KEY}
+      DATABASE_URL: ${DATABASE_URL:?}
+      # Base64 of 32 random bytes. Never change it once connections are stored.
+      CONNECTORS_MASTER_KEY: ${CONNECTORS_MASTER_KEY:-${SERVICE_REALBASE64_32_CONNECTORSKEY}}
       CONTROL_PLANE_BASE_URL: http://control-plane:8443
-      CONNECTORS_PUBLIC_BASE_URL: ${CONNECTORS_PUBLIC_BASE_URL:-https://${PUBLIC_HOST}/v1}
+      CONNECTORS_PUBLIC_BASE_URL: ${CONNECTORS_PUBLIC_BASE_URL:-https://${SERVICE_FQDN_REVERSE_PROXY}/v1}
       SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-}
       SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:-}
       SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:-}
       GITHUB_APP_ID: ${GITHUB_APP_ID:-}
       GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY:-}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
-      CONNECTORS_S2S_TOKEN: ${CONNECTORS_S2S_TOKEN:-}
-      CONNECTORS_STATE_SECRET: ${CONNECTORS_STATE_SECRET:-}
       GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:-}
       SLACK_OAUTH_SCOPES: ${SLACK_OAUTH_SCOPES:-app_mentions:read,chat:write}
-      CONNECTORS_CONSOLE_REDIRECT_URL: ${CONNECTORS_CONSOLE_REDIRECT_URL:-https://${PUBLIC_HOST}/settings/connectors}
+      CONNECTORS_CONSOLE_REDIRECT_URL: ${CONNECTORS_CONSOLE_REDIRECT_URL:-https://${SERVICE_FQDN_REVERSE_PROXY}/settings/connectors}
     depends_on:
       control-plane:
         condition: service_started
@@ -150,7 +160,7 @@ services:
     image: agent-runtime/reverse-proxy:v0.1.0
     restart: unless-stopped
     # No host ports — Coolify's proxy reaches this on the shared proxy network and
-    # forwards ${PUBLIC_HOST} to it. Coolify injects the routing for SERVICE_FQDN.
+    # forwards the public domain to it. Coolify injects the routing for SERVICE_FQDN.
     environment:
       SERVICE_FQDN_REVERSEPROXY_80: "/"
     depends_on: [control-plane, connectors, web-console]
