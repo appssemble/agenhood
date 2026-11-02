@@ -21,7 +21,6 @@
   derived from it.
 - Set the required env (see `deploy/.env.coolify.example`):
   - `DATABASE_URL`, `AGENT_IMAGE_TAG`, `SEED_STAFF_EMAIL`
-  - `TRAEFIK_BACKEND_NETWORK` = the resource's destination network.
   Deploys are blocked while `DATABASE_URL` or `AGENT_IMAGE_TAG` is empty.
 - Leave the secrets unset. On the first deploy Coolify generates and keeps
   `SERVICE_REALBASE64_32_CREDENTIALKEY`, `SERVICE_REALBASE64_32_CONNECTORSKEY`,

@@ -164,29 +164,12 @@ services:
     environment:
       SERVICE_FQDN_REVERSEPROXY_80: "/"
     depends_on: [control-plane, connectors, web-console]
-    networks: ["default"]
-    labels:
-      # Pin Coolify's OUTER Traefik (coolify-proxy) to a backend network it is
-      # actually joined to when it dials this container. Coolify multi-homes
-      # reverse-proxy onto the project network (`<project>-<env>`), the
-      # per-resource network, and the compose `default` — but coolify-proxy joins
-      # only the first two. Without this label Traefik's docker provider picks a
-      # backend IP at random and intermittently selects a network it cannot reach,
-      # so the whole site hangs (Cloudflare 524) until the next redeploy re-rolls
-      # the choice. It is NOT a router/rule label (does not make Traefik "claim"
-      # the other services — the file-provider note above still holds); it only
-      # disambiguates the network for the route Coolify already injects via
-      # SERVICE_FQDN.
-      #
-      # The value is deployment-specific and unavoidably so: it must name a
-      # COOLIFY-managed network (project or per-resource), because coolify-proxy
-      # never joins compose-declared networks — so no portable literal exists.
-      # Parameterized via env so other Coolify deployments override it without
-      # editing this file (set TRAEFIK_BACKEND_NETWORK in the resource's env);
-      # the default matches THIS deployment's project network. Inert under a plain
-      # `docker compose` run (no Traefik docker provider reads it); for
-      # non-Coolify/standalone use see deploy/docker-compose.yml.
-      - "traefik.docker.network=${TRAEFIK_BACKEND_NETWORK:-agenhood-production}"
+    # No `networks:` on purpose. Coolify attaches this service only to the
+    # per-resource and destination networks, which coolify-proxy also joins, and
+    # resolves control-plane/connectors/web-console on them. Joining the compose
+    # `default` network too would give coolify-proxy an unreachable IP to pick at
+    # random (intermittent 504s). Coolify escapes `$` in labels, so a
+    # traefik.docker.network label cannot be parameterized instead.
 
 networks:
   agent-runtime-internal:
