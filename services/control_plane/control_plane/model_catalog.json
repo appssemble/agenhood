@@ -31,6 +31,36 @@
       ]
     },
     {
+      "id": "claude-fable-5-2",
+      "provider": "anthropic",
+      "label": "claude-fable-5-2",
+      "category": "api_key",
+      "credentials": [
+        "anthropic_api_key",
+        "anthropic_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "claude-fable-5-2-fast",
+      "provider": "anthropic",
+      "label": "claude-fable-5-2-fast",
+      "category": "api_key",
+      "credentials": [
+        "anthropic_api_key",
+        "anthropic_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "claude-haiku-4-5",
       "provider": "anthropic",
       "label": "claude-haiku-4-5",
@@ -49,6 +79,21 @@
       "id": "claude-haiku-4-5-20251001",
       "provider": "anthropic",
       "label": "claude-haiku-4-5-20251001",
+      "category": "api_key",
+      "credentials": [
+        "anthropic_api_key",
+        "anthropic_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "provider": "anthropic",
+      "label": "claude-haiku-5-5",
       "category": "api_key",
       "credentials": [
         "anthropic_api_key",
@@ -166,39 +211,39 @@
       ]
     },
     {
+      "id": "claude-opus-5-5",
+      "provider": "anthropic",
+      "label": "claude-opus-5-5",
+      "category": "api_key",
+      "credentials": [
+        "anthropic_api_key",
+        "anthropic_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "claude-opus-5-5-fast",
+      "provider": "anthropic",
+      "label": "claude-opus-5-5-fast",
+      "category": "api_key",
+      "credentials": [
+        "anthropic_api_key",
+        "anthropic_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "claude-opus-5-fast",
       "provider": "anthropic",
       "label": "claude-opus-5-fast",
-      "category": "api_key",
-      "credentials": [
-        "anthropic_api_key",
-        "anthropic_subscription"
-      ],
-      "drivers": [
-        "opencode",
-        "vanilla",
-        "api"
-      ]
-    },
-    {
-      "id": "claude-sonnet-4-5",
-      "provider": "anthropic",
-      "label": "claude-sonnet-4-5",
-      "category": "api_key",
-      "credentials": [
-        "anthropic_api_key",
-        "anthropic_subscription"
-      ],
-      "drivers": [
-        "opencode",
-        "vanilla",
-        "api"
-      ]
-    },
-    {
-      "id": "claude-sonnet-4-5-20250929",
-      "provider": "anthropic",
-      "label": "claude-sonnet-4-5-20250929",
       "category": "api_key",
       "credentials": [
         "anthropic_api_key",
@@ -241,6 +286,21 @@
       ]
     },
     {
+      "id": "claude-sonnet-5-5",
+      "provider": "anthropic",
+      "label": "claude-sonnet-5-5",
+      "category": "api_key",
+      "credentials": [
+        "anthropic_api_key",
+        "anthropic_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "gpt-4.1",
       "provider": "openai",
       "label": "gpt-4.1",
@@ -255,9 +315,37 @@
       ]
     },
     {
+      "id": "gpt-4.1-fast",
+      "provider": "openai",
+      "label": "gpt-4.1-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "gpt-4.1-mini",
       "provider": "openai",
       "label": "gpt-4.1-mini",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-4.1-mini-fast",
+      "provider": "openai",
+      "label": "gpt-4.1-mini-fast",
       "category": "api_key",
       "credentials": [
         "openai_api_key"
@@ -311,9 +399,37 @@
       ]
     },
     {
+      "id": "gpt-4o-fast",
+      "provider": "openai",
+      "label": "gpt-4o-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "gpt-4o-mini",
       "provider": "openai",
       "label": "gpt-4o-mini",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-4o-mini-fast",
+      "provider": "openai",
+      "label": "gpt-4o-mini-fast",
       "category": "api_key",
       "credentials": [
         "openai_api_key"
@@ -339,6 +455,34 @@
       ]
     },
     {
+      "id": "gpt-5-fast",
+      "provider": "openai",
+      "label": "gpt-5-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-5-flex",
+      "provider": "openai",
+      "label": "gpt-5-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "gpt-5-mini",
       "provider": "openai",
       "label": "gpt-5-mini",
@@ -353,9 +497,51 @@
       ]
     },
     {
+      "id": "gpt-5-mini-fast",
+      "provider": "openai",
+      "label": "gpt-5-mini-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-5-mini-flex",
+      "provider": "openai",
+      "label": "gpt-5-mini-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "gpt-5-nano",
       "provider": "openai",
       "label": "gpt-5-nano",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-5-nano-flex",
+      "provider": "openai",
+      "label": "gpt-5-nano-flex",
       "category": "api_key",
       "credentials": [
         "openai_api_key"
@@ -395,9 +581,65 @@
       ]
     },
     {
+      "id": "gpt-5.1-fast",
+      "provider": "openai",
+      "label": "gpt-5.1-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-5.1-flex",
+      "provider": "openai",
+      "label": "gpt-5.1-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "gpt-5.2",
       "provider": "openai",
       "label": "gpt-5.2",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-5.2-fast",
+      "provider": "openai",
+      "label": "gpt-5.2-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-5.2-flex",
+      "provider": "openai",
+      "label": "gpt-5.2-flex",
       "category": "api_key",
       "credentials": [
         "openai_api_key"
@@ -426,6 +668,18 @@
       "id": "gpt-5.3-codex",
       "provider": "openai",
       "label": "gpt-5.3-codex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "gpt-5.3-codex-fast",
+      "provider": "openai",
+      "label": "gpt-5.3-codex-fast",
       "category": "api_key",
       "credentials": [
         "openai_api_key"
@@ -478,6 +732,21 @@
       ]
     },
     {
+      "id": "gpt-5.4-flex",
+      "provider": "openai",
+      "label": "gpt-5.4-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "gpt-5.4-mini",
       "provider": "openai",
       "label": "gpt-5.4-mini",
@@ -508,9 +777,38 @@
       ]
     },
     {
+      "id": "gpt-5.4-mini-flex",
+      "provider": "openai",
+      "label": "gpt-5.4-mini-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "gpt-5.4-nano",
       "provider": "openai",
       "label": "gpt-5.4-nano",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-5.4-nano-flex",
+      "provider": "openai",
+      "label": "gpt-5.4-nano-flex",
       "category": "api_key",
       "credentials": [
         "openai_api_key"
@@ -546,7 +844,6 @@
       ],
       "drivers": [
         "opencode",
-        "codex",
         "vanilla",
         "api"
       ]
@@ -555,6 +852,21 @@
       "id": "gpt-5.5-fast",
       "provider": "openai",
       "label": "gpt-5.5-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-5.5-flex",
+      "provider": "openai",
+      "label": "gpt-5.5-flex",
       "category": "api_key",
       "credentials": [
         "openai_api_key",
@@ -640,6 +952,21 @@
       ]
     },
     {
+      "id": "gpt-5.6-luna-flex",
+      "provider": "openai",
+      "label": "gpt-5.6-luna-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "gpt-5.6-luna-pro",
       "provider": "openai",
       "label": "gpt-5.6-luna-pro",
@@ -678,7 +1005,6 @@
       ],
       "drivers": [
         "opencode",
-        "codex",
         "vanilla",
         "api"
       ]
@@ -687,6 +1013,21 @@
       "id": "gpt-5.6-sol-fast",
       "provider": "openai",
       "label": "gpt-5.6-sol-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-5.6-sol-flex",
+      "provider": "openai",
+      "label": "gpt-5.6-sol-flex",
       "category": "api_key",
       "credentials": [
         "openai_api_key",
@@ -723,7 +1064,6 @@
       ],
       "drivers": [
         "opencode",
-        "codex",
         "vanilla",
         "api"
       ]
@@ -732,6 +1072,21 @@
       "id": "gpt-5.6-terra-fast",
       "provider": "openai",
       "label": "gpt-5.6-terra-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-5.6-terra-flex",
+      "provider": "openai",
+      "label": "gpt-5.6-terra-flex",
       "category": "api_key",
       "credentials": [
         "openai_api_key",
@@ -789,6 +1144,21 @@
       ]
     },
     {
+      "id": "gpt-6-astra-flex",
+      "provider": "openai",
+      "label": "gpt-6-astra-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "gpt-6-astra-pro",
       "provider": "openai",
       "label": "gpt-6-astra-pro",
@@ -803,9 +1173,279 @@
       ]
     },
     {
+      "id": "gpt-6-astra-ultrafast",
+      "provider": "openai",
+      "label": "gpt-6-astra-ultrafast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "gpt-6-luna",
       "provider": "openai",
       "label": "gpt-6-luna",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "codex",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6-luna-fast",
+      "provider": "openai",
+      "label": "gpt-6-luna-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6-luna-flex",
+      "provider": "openai",
+      "label": "gpt-6-luna-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6-luna-pro",
+      "provider": "openai",
+      "label": "gpt-6-luna-pro",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6-sol",
+      "provider": "openai",
+      "label": "gpt-6-sol",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "codex",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6-sol-fast",
+      "provider": "openai",
+      "label": "gpt-6-sol-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6-sol-flex",
+      "provider": "openai",
+      "label": "gpt-6-sol-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6-sol-pro",
+      "provider": "openai",
+      "label": "gpt-6-sol-pro",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "provider": "openai",
+      "label": "gpt-6.1-sol",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "codex",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6.1-sol-fast",
+      "provider": "openai",
+      "label": "gpt-6.1-sol-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6.1-sol-flex",
+      "provider": "openai",
+      "label": "gpt-6.1-sol-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6.1-sol-pro",
+      "provider": "openai",
+      "label": "gpt-6.1-sol-pro",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6.1-sol-ultrafast",
+      "provider": "openai",
+      "label": "gpt-6.1-sol-ultrafast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "provider": "openai",
+      "label": "gpt-6.1-terra",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "codex",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6.1-terra-fast",
+      "provider": "openai",
+      "label": "gpt-6.1-terra-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6.1-terra-flex",
+      "provider": "openai",
+      "label": "gpt-6.1-terra-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6.1-terra-pro",
+      "provider": "openai",
+      "label": "gpt-6.1-terra-pro",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-6.2-astra",
+      "provider": "openai",
+      "label": "gpt-6.2-astra",
       "category": "subscription",
       "credentials": [
         "openai_subscription"
@@ -815,15 +1455,43 @@
       ]
     },
     {
-      "id": "gpt-6-sol",
+      "id": "gpt-6.2-sol",
       "provider": "openai",
-      "label": "gpt-6-sol",
+      "label": "gpt-6.2-sol",
       "category": "subscription",
       "credentials": [
         "openai_subscription"
       ],
       "drivers": [
         "codex"
+      ]
+    },
+    {
+      "id": "gpt-daybreak-blue-latest",
+      "provider": "openai",
+      "label": "gpt-daybreak-blue-latest",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "gpt-daybreak-red-latest",
+      "provider": "openai",
+      "label": "gpt-daybreak-red-latest",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
       ]
     },
     {
@@ -854,6 +1522,34 @@
       ]
     },
     {
+      "id": "o3-fast",
+      "provider": "openai",
+      "label": "o3-fast",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "o3-flex",
+      "provider": "openai",
+      "label": "o3-flex",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "o3-pro",
       "provider": "openai",
       "label": "o3-pro",
@@ -868,9 +1564,9 @@
       ]
     },
     {
-      "id": "opencode-go/deepseek-v4-flash",
+      "id": "opencode-go/beam-free",
       "provider": "opencode-go",
-      "label": "deepseek-v4-flash",
+      "label": "beam-free",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -882,9 +1578,9 @@
       ]
     },
     {
-      "id": "opencode-go/deepseek-v4-flash-vision-exp",
+      "id": "opencode-go/claude-haiku-5-5",
       "provider": "opencode-go",
-      "label": "deepseek-v4-flash-vision-exp",
+      "label": "claude-haiku-5-5",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -924,9 +1620,9 @@
       ]
     },
     {
-      "id": "opencode-go/glm-5.1",
+      "id": "opencode-go/gemini-4-argon",
       "provider": "opencode-go",
-      "label": "glm-5.1",
+      "label": "gemini-4-argon",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -994,9 +1690,9 @@
       ]
     },
     {
-      "id": "opencode-go/grok-4.6",
+      "id": "opencode-go/gpt-6-luna",
       "provider": "opencode-go",
-      "label": "grok-4.6",
+      "label": "gpt-6-luna",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -1036,6 +1732,34 @@
       ]
     },
     {
+      "id": "opencode-go/hy4",
+      "provider": "opencode-go",
+      "label": "hy4",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "opencode-go/hy4-flash-free",
+      "provider": "opencode-go",
+      "label": "hy4-flash-free",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "opencode-go/hy4-preview",
       "provider": "opencode-go",
       "label": "hy4-preview",
@@ -1050,9 +1774,9 @@
       ]
     },
     {
-      "id": "opencode-go/kimi-k2.6",
+      "id": "opencode-go/iceman-contributor-free",
       "provider": "opencode-go",
-      "label": "kimi-k2.6",
+      "label": "iceman-contributor-free",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -1092,9 +1816,37 @@
       ]
     },
     {
+      "id": "opencode-go/kimi-k3.1-pro",
+      "provider": "opencode-go",
+      "label": "kimi-k3.1-pro",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "opencode-go/longcat-2.0",
       "provider": "opencode-go",
       "label": "longcat-2.0",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "opencode-go/longcat-2.5-free",
+      "provider": "opencode-go",
+      "label": "longcat-2.5-free",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -1162,9 +1914,9 @@
       ]
     },
     {
-      "id": "opencode-go/minimax-m2.7",
+      "id": "opencode-go/minimax-m3",
       "provider": "opencode-go",
-      "label": "minimax-m2.7",
+      "label": "minimax-m3",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -1176,9 +1928,9 @@
       ]
     },
     {
-      "id": "opencode-go/minimax-m3",
+      "id": "opencode-go/minimax-m3.1-flash",
       "provider": "opencode-go",
-      "label": "minimax-m3",
+      "label": "minimax-m3.1-flash",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -1207,34 +1959,6 @@
       "id": "opencode-go/muse-spark-1.3-contributor",
       "provider": "opencode-go",
       "label": "muse-spark-1.3-contributor",
-      "category": "api_key",
-      "credentials": [
-        "opencode_api_key"
-      ],
-      "drivers": [
-        "opencode",
-        "vanilla",
-        "api"
-      ]
-    },
-    {
-      "id": "opencode-go/qwen3.6-plus",
-      "provider": "opencode-go",
-      "label": "qwen3.6-plus",
-      "category": "api_key",
-      "credentials": [
-        "opencode_api_key"
-      ],
-      "drivers": [
-        "opencode",
-        "vanilla",
-        "api"
-      ]
-    },
-    {
-      "id": "opencode-go/qwen3.7-max",
-      "provider": "opencode-go",
-      "label": "qwen3.7-max",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -1288,6 +2012,46 @@
       ]
     },
     {
+      "id": "opencode-go/qwen4-max",
+      "provider": "opencode-go",
+      "label": "qwen4-max",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "opencode-go/step-5-preview",
+      "provider": "opencode-go",
+      "label": "step-5-preview",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "opencode/beam-free",
+      "provider": "opencode",
+      "label": "beam-free",
+      "category": "free",
+      "credentials": [
+        "keyless"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
       "id": "opencode/big-pickle",
       "provider": "opencode",
       "label": "big-pickle",
@@ -1324,9 +2088,33 @@
       ]
     },
     {
+      "id": "opencode/claude-fable-5-2",
+      "provider": "opencode",
+      "label": "claude-fable-5-2",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
       "id": "opencode/claude-haiku-4-5",
       "provider": "opencode",
       "label": "claude-haiku-4-5",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/claude-haiku-5-5",
+      "provider": "opencode",
+      "label": "claude-haiku-5-5",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -1396,9 +2184,9 @@
       ]
     },
     {
-      "id": "opencode/claude-sonnet-4",
+      "id": "opencode/claude-opus-5-5",
       "provider": "opencode",
-      "label": "claude-sonnet-4",
+      "label": "claude-opus-5-5",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -1444,21 +2232,9 @@
       ]
     },
     {
-      "id": "opencode/deepseek-v4-flash",
+      "id": "opencode/claude-sonnet-5-5",
       "provider": "opencode",
-      "label": "deepseek-v4-flash",
-      "category": "api_key",
-      "credentials": [
-        "opencode_api_key"
-      ],
-      "drivers": [
-        "opencode"
-      ]
-    },
-    {
-      "id": "opencode/deepseek-v4-flash-vision-exp",
-      "provider": "opencode",
-      "label": "deepseek-v4-flash-vision-exp",
+      "label": "claude-sonnet-5-5",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -1486,6 +2262,30 @@
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/deepseek-v4.1-flash-free",
+      "provider": "opencode",
+      "label": "deepseek-v4.1-flash-free",
+      "category": "free",
+      "credentials": [
+        "keyless"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/flint-40b-free",
+      "provider": "opencode",
+      "label": "flint-40b-free",
+      "category": "free",
+      "credentials": [
+        "keyless"
       ],
       "drivers": [
         "opencode"
@@ -1576,6 +2376,42 @@
       ]
     },
     {
+      "id": "opencode/gemini-4-argon",
+      "provider": "opencode",
+      "label": "gemini-4-argon",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/gemini-4-carbon",
+      "provider": "opencode",
+      "label": "gemini-4-carbon",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/gemini-4-hydrogen",
+      "provider": "opencode",
+      "label": "gemini-4-hydrogen",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
       "id": "opencode/glm-5",
       "provider": "opencode",
       "label": "glm-5",
@@ -1630,6 +2466,18 @@
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/glm-5.3-flash-free",
+      "provider": "opencode",
+      "label": "glm-5.3-flash-free",
+      "category": "free",
+      "credentials": [
+        "keyless"
       ],
       "drivers": [
         "opencode"
@@ -1888,6 +2736,42 @@
       ]
     },
     {
+      "id": "opencode/gpt-6-luna",
+      "provider": "opencode",
+      "label": "gpt-6-luna",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/gpt-6-sol",
+      "provider": "opencode",
+      "label": "gpt-6-sol",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/gpt-6.1-sol",
+      "provider": "opencode",
+      "label": "gpt-6.1-sol",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
       "id": "opencode/grok-4.5",
       "provider": "opencode",
       "label": "grok-4.5",
@@ -1912,12 +2796,60 @@
       ]
     },
     {
+      "id": "opencode/grok-4.7",
+      "provider": "opencode",
+      "label": "grok-4.7",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
       "id": "opencode/grok-build-0.1",
       "provider": "opencode",
       "label": "grok-build-0.1",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/hy4-flash-free",
+      "provider": "opencode",
+      "label": "hy4-flash-free",
+      "category": "free",
+      "credentials": [
+        "keyless"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/iceman-free",
+      "provider": "opencode",
+      "label": "iceman-free",
+      "category": "free",
+      "credentials": [
+        "keyless"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/inkling-2-small-free",
+      "provider": "opencode",
+      "label": "inkling-2-small-free",
+      "category": "free",
+      "credentials": [
+        "keyless"
       ],
       "drivers": [
         "opencode"
@@ -1972,21 +2904,9 @@
       ]
     },
     {
-      "id": "opencode/ling-3.0-flash-fin-free",
+      "id": "opencode/longcat-2.5-free",
       "provider": "opencode",
-      "label": "ling-3.0-flash-fin-free",
-      "category": "free",
-      "credentials": [
-        "keyless"
-      ],
-      "drivers": [
-        "opencode"
-      ]
-    },
-    {
-      "id": "opencode/mimo-v2.5-free",
-      "provider": "opencode",
-      "label": "mimo-v2.5-free",
+      "label": "longcat-2.5-free",
       "category": "free",
       "credentials": [
         "keyless"
@@ -2044,9 +2964,9 @@
       ]
     },
     {
-      "id": "opencode/muse-spark-1.2",
+      "id": "opencode/mistral-large-4",
       "provider": "opencode",
-      "label": "muse-spark-1.2",
+      "label": "mistral-large-4",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"
@@ -2056,12 +2976,24 @@
       ]
     },
     {
-      "id": "opencode/muse-spark-1.2-contributor-free",
+      "id": "opencode/muse-ember-1.0",
       "provider": "opencode",
-      "label": "muse-spark-1.2-contributor-free",
-      "category": "free",
+      "label": "muse-ember-1.0",
+      "category": "api_key",
       "credentials": [
-        "keyless"
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/muse-spark-1.2",
+      "provider": "opencode",
+      "label": "muse-spark-1.2",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
       ],
       "drivers": [
         "opencode"
@@ -2080,24 +3012,12 @@
       ]
     },
     {
-      "id": "opencode/muse-spark-1.3-contributor-free",
+      "id": "opencode/muse-wonder-1.0",
       "provider": "opencode",
-      "label": "muse-spark-1.3-contributor-free",
-      "category": "free",
+      "label": "muse-wonder-1.0",
+      "category": "api_key",
       "credentials": [
-        "keyless"
-      ],
-      "drivers": [
-        "opencode"
-      ]
-    },
-    {
-      "id": "opencode/nemotron-3-ultra-free",
-      "provider": "opencode",
-      "label": "nemotron-3-ultra-free",
-      "category": "free",
-      "credentials": [
-        "keyless"
+        "opencode_api_key"
       ],
       "drivers": [
         "opencode"
@@ -2107,6 +3027,18 @@
       "id": "opencode/nemotron-3.5-lightning-free",
       "provider": "opencode",
       "label": "nemotron-3.5-lightning-free",
+      "category": "free",
+      "credentials": [
+        "keyless"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/nemotron-3.5-super-vl-free",
+      "provider": "opencode",
+      "label": "nemotron-3.5-super-vl-free",
       "category": "free",
       "credentials": [
         "keyless"
@@ -2143,6 +3075,18 @@
       "id": "opencode/qwen3.8-flash",
       "provider": "opencode",
       "label": "qwen3.8-flash",
+      "category": "api_key",
+      "credentials": [
+        "opencode_api_key"
+      ],
+      "drivers": [
+        "opencode"
+      ]
+    },
+    {
+      "id": "opencode/qwen3.8-max",
+      "provider": "opencode",
+      "label": "qwen3.8-max",
       "category": "api_key",
       "credentials": [
         "opencode_api_key"

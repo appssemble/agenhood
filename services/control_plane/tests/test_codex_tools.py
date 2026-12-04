@@ -139,7 +139,7 @@ def test_validate_config_accepts_codex_tools():
     from control_plane.config_validation import validate_config
 
     validate_config(
-        AgentConfig(driver="codex", model="gpt-5.5", tools=CODEX_TOOL_NAMES), LIMITS
+        AgentConfig(driver="codex", model="gpt-6.2-sol", tools=CODEX_TOOL_NAMES), LIMITS
     )  # must not raise
 
 
@@ -148,7 +148,7 @@ def test_validate_config_rejects_unknown_codex_tool():
     from control_plane.errors import APIError
 
     with pytest.raises(APIError) as exc:
-        validate_config(AgentConfig(driver="codex", model="gpt-5.5", tools=["bash"]), LIMITS)
+        validate_config(AgentConfig(driver="codex", model="gpt-6.2-sol", tools=["bash"]), LIMITS)
     assert exc.value.field == "tools"
 
 

@@ -27,7 +27,7 @@ def test_progress_updates_drivers_is_codex_only():
 
 
 def test_progress_updates_accepted_for_codex():
-    validate_config(AgentConfig(driver="codex", model="gpt-5.5", progress_updates=True), LIMITS)
+    validate_config(AgentConfig(driver="codex", model="gpt-6.2-sol", progress_updates=True), LIMITS)
 
 
 def test_progress_updates_rejected_for_vanilla():

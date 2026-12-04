@@ -15,7 +15,7 @@ def test_reasoning_summary_drivers_is_codex_only():
 
 
 def test_reasoning_summary_accepted_for_codex():
-    cfg = AgentConfig(driver="codex", model="gpt-5.5", reasoning_summary=True)
+    cfg = AgentConfig(driver="codex", model="gpt-6.2-sol", reasoning_summary=True)
     validate_config(cfg, LIMITS)
 
 

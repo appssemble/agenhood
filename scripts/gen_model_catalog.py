@@ -39,7 +39,7 @@ from control_plane.model_catalog import build_catalog_entries  # noqa: E402
 _IMAGE = os.environ.get("AGENT_IMAGE", "agent-runtime:v0.2.0")
 _OUT = _REPO / "services/control_plane/control_plane/model_catalog.json"
 _MODEL_LINE = re.compile(r"^[a-z0-9._-]+/[A-Za-z0-9._:-]+$")
-_FALLBACK_CODEX = ["openai/gpt-5.4", "openai/gpt-5.3-codex-spark", "openai/gpt-5.5-pro"]
+_FALLBACK_CODEX = ["openai/gpt-6.1-sol", "openai/gpt-6-astra", "openai/gpt-6-luna"]
 
 _PLACEHOLDER_AUTH = {
     "openai": {"type": "api", "key": "sk-placeholder-not-real"},
