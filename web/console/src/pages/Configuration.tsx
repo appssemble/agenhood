@@ -75,6 +75,7 @@ export default function Configuration() {
     if ((orig.effort ?? null) !== (draft.effort ?? null)) n++;
     for (const flag of DRIVER_FLAG_KEYS) if ((orig[flag] ?? false) !== (draft[flag] ?? false)) n++;
     if ((orig.hot_spare ?? true) !== (draft.hot_spare ?? true)) n++;
+    if ((orig.speed ?? null) !== (draft.speed ?? null)) n++;
     if (orig.system_prompt !== draft.system_prompt) n++;
     if (orig.system_prompt_mode !== draft.system_prompt_mode) n++;
     if (JSON.stringify(orig.tools) !== JSON.stringify(draft.tools)) n++;
@@ -157,6 +158,7 @@ export default function Configuration() {
                     tools: toolsForDriver(builtins.find((t) => t.driver === v), draft.tools),
                     ...(EFFORT_DRIVERS.includes(v) ? {} : { effort: null }),
                     ...Object.fromEntries(DRIVER_FLAG_KEYS.filter((f) => !flagSupported(f, v)).map((f) => [f, false])),
+                    speed: null,
                   })}
                   options={limits.allowed_drivers.map((d) => ({ value: d, label: d }))}
                 />

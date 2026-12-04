@@ -48,15 +48,16 @@ function setup(over: Partial<any> = {}) {
   server.use(http.get("/v1/models", () => HttpResponse.json({ models: [
     { id: "claude-sonnet-4-6", provider: "anthropic", label: "claude-sonnet-4-6", category: "api_key", drivers: ["vanilla", "opencode", "codex"], available: true, requires: [] },
     { id: "claude-haiku-4-5", provider: "anthropic", label: "claude-haiku-4-5", category: "api_key", drivers: ["vanilla", "opencode", "codex"], available: true, requires: [] },
+    { id: "gpt-6.2-sol", provider: "openai", label: "gpt-6.2-sol", category: "subscription", drivers: ["codex"], speeds: ["fast", "ultrafast"], available: true, requires: [] },
   ] })));
   server.use(http.get("/v1/templates", () => HttpResponse.json({ templates: [vanillaTpl, opencodeTpl, codexTpl] })));
   server.use(http.get("/v1/skills", () => HttpResponse.json({ skills: [] })));
   server.use(http.get("/v1/containers/con_1", () => HttpResponse.json({
     id: "con_1", name: "c", external_id: null, status: "running", image_variant: over.variant ?? "slim", image_tag: "v",
-    config: { driver: over.driver ?? "vanilla", model: "claude-sonnet-4-6", system_prompt: "Be helpful.", system_prompt_mode: "augment", tools: over.tools ?? [], context: { variables: {}, text: null, files: [] }, effort: over.effort ?? null, reasoning_summary: over.reasoning_summary ?? false, progress_updates: over.progress_updates ?? false, hot_spare: over.hot_spare ?? true },
+    config: { driver: over.driver ?? "vanilla", model: over.model ?? "claude-sonnet-4-6", system_prompt: "Be helpful.", system_prompt_mode: "augment", tools: over.tools ?? [], context: { variables: {}, text: null, files: [] }, effort: over.effort ?? null, reasoning_summary: over.reasoning_summary ?? false, progress_updates: over.progress_updates ?? false, hot_spare: over.hot_spare ?? true, speed: over.speed ?? null },
     metadata: {}, last_task_at: null, created_at: "t", error_message: null })));
   server.use(http.get("/v1/containers/con_1/config", () => HttpResponse.json({
-    config: { driver: over.driver ?? "vanilla", model: "claude-sonnet-4-6", system_prompt: "Be helpful.", system_prompt_mode: "augment", tools: over.tools ?? [], context: { variables: {}, text: null, files: [] }, effort: over.effort ?? null, reasoning_summary: over.reasoning_summary ?? false, progress_updates: over.progress_updates ?? false, hot_spare: over.hot_spare ?? true },
+    config: { driver: over.driver ?? "vanilla", model: over.model ?? "claude-sonnet-4-6", system_prompt: "Be helpful.", system_prompt_mode: "augment", tools: over.tools ?? [], context: { variables: {}, text: null, files: [] }, effort: over.effort ?? null, reasoning_summary: over.reasoning_summary ?? false, progress_updates: over.progress_updates ?? false, hot_spare: over.hot_spare ?? true, speed: over.speed ?? null },
     assembled_prompt: "## SYSTEM\n..." })));
   server.use(http.get("/v1/containers/con_1/env", () => HttpResponse.json(over.envVars ?? [])));
 }
@@ -243,6 +244,45 @@ describe("Configuration editor (driver-aware)", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
     await waitFor(() => expect(patched).not.toBeNull());
     expect(patched.hot_spare).toBe(false);
+  });
+
+  it("turns ultrafast on for a codex model that offers it", async () => {
+    setup({ driver: "codex", tools: ["web_search"], model: "gpt-6.2-sol" });
+    let patched: any = null;
+    server.use(http.patch("/v1/containers/con_1/config", async ({ request }) => { patched = await request.json(); return HttpResponse.json({ config: patched, assembled_prompt: "x" }); }));
+    renderWithProviders(<AuthProvider><Configuration /></AuthProvider>);
+    await userEvent.click(await screen.findByRole("switch", { name: "Ultrafast" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched.speed).toBe("ultrafast");
+  });
+
+  it("keeps fast and ultrafast exclusive", async () => {
+    setup({ driver: "codex", tools: ["web_search"], model: "gpt-6.2-sol", speed: "ultrafast" });
+    renderWithProviders(<AuthProvider><Configuration /></AuthProvider>);
+    await userEvent.click(await screen.findByRole("switch", { name: "Fast" }));
+    expect(screen.getByRole("switch", { name: "Fast" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("switch", { name: "Ultrafast" })).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("hides the speed switches for a model without speed tiers", async () => {
+    setup({ driver: "codex", tools: ["web_search"] });
+    renderWithProviders(<AuthProvider><Configuration /></AuthProvider>);
+    await screen.findByRole("switch", { name: "Warm instance" });
+    expect(screen.queryByRole("switch", { name: "Fast" })).not.toBeInTheDocument();
+  });
+
+  it("clears the speed when switching to a driver without it", async () => {
+    setup({ driver: "codex", tools: ["web_search"], model: "gpt-6.2-sol", speed: "fast" });
+    let patched: any = null;
+    server.use(http.patch("/v1/containers/con_1/config", async ({ request }) => { patched = await request.json(); return HttpResponse.json({ config: patched, assembled_prompt: "x" }); }));
+    renderWithProviders(<AuthProvider><Configuration /></AuthProvider>);
+    await screen.findByRole("switch", { name: "Fast" });
+    await userEvent.click(screen.getByLabelText("Driver"));
+    await userEvent.click(screen.getByRole("option", { name: "vanilla" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched.speed).toBeNull();
   });
 
   it("shows the warm instance switch only for codex", async () => {

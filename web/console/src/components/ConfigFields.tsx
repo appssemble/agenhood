@@ -4,8 +4,10 @@ import { Icons } from "../ui/Icon";
 import { EffortField } from "./EffortField";
 import { DRIVER_FLAG_KEYS, DriverFlagSwitch, flagSupported } from "./DriverFlagField";
 import { ModelPicker } from "./ModelPicker";
+import { SpeedField, speedFor } from "./SpeedField";
+import { useModels } from "../api/queries";
 import { EFFORT_DRIVERS } from "../api/types";
-import type { ContextSpec, SystemPromptMode, Template, ToolSpec, Skill, McpServer, Effort } from "../api/types";
+import type { ContextSpec, SystemPromptMode, Template, ToolSpec, Skill, McpServer, Effort, Speed } from "../api/types";
 
 export interface ConfigFieldsValue {
   driver: string;
@@ -20,6 +22,7 @@ export interface ConfigFieldsValue {
   reasoning_summary?: boolean;
   progress_updates?: boolean;
   hot_spare?: boolean;
+  speed?: Speed | null;
 }
 
 // A bordered area with an icon + title header and a padded body. Used for every
@@ -68,6 +71,7 @@ export function ConfigFields({
     value.driver === "opencode" || value.driver === "codex" || value.driver === "claude-code";
   const supportsSkills = !isApiDriver && (driverMeta?.capabilities?.supports_skills ?? legacySkillDriver);
   const supportsMcp = !isApiDriver && (driverMeta?.capabilities?.supports_mcp ?? legacySkillDriver);
+  const models = useModels(value.driver).data?.models;
 
   function toggleTool(name: string) {
     const has = value.tools.includes(name);
@@ -88,7 +92,11 @@ export function ConfigFields({
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {/* Model */}
       <SectionCard icon={Icons.Cpu} title="Model">
-        <ModelPicker driver={value.driver} value={value.model} onChange={(m) => onPatch({ model: m })} />
+        <ModelPicker
+          driver={value.driver}
+          value={value.model}
+          onChange={(m) => onPatch({ model: m, speed: speedFor(models, m, value.speed ?? null) })}
+        />
         {EFFORT_DRIVERS.includes(value.driver) && (
           <div style={{ marginTop: 14 }}>
             <EffortField
@@ -123,6 +131,14 @@ export function ConfigFields({
               </div>
             </div>
           </div>
+        )}
+        {showDriverFlags && (
+          <SpeedField
+            driver={value.driver}
+            model={value.model}
+            value={value.speed ?? null}
+            onChange={(v) => onPatch({ speed: v })}
+          />
         )}
       </SectionCard>
 
