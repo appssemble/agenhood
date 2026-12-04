@@ -934,6 +934,9 @@
         "codex",
         "vanilla",
         "api"
+      ],
+      "speeds": [
+        "fast"
       ]
     },
     {
@@ -1126,6 +1129,9 @@
         "codex",
         "vanilla",
         "api"
+      ],
+      "speeds": [
+        "fast"
       ]
     },
     {
@@ -1201,6 +1207,9 @@
         "codex",
         "vanilla",
         "api"
+      ],
+      "speeds": [
+        "fast"
       ]
     },
     {
@@ -1261,6 +1270,9 @@
         "codex",
         "vanilla",
         "api"
+      ],
+      "speeds": [
+        "fast"
       ]
     },
     {
@@ -1321,6 +1333,9 @@
         "codex",
         "vanilla",
         "api"
+      ],
+      "speeds": [
+        "fast"
       ]
     },
     {
@@ -1396,6 +1411,9 @@
         "codex",
         "vanilla",
         "api"
+      ],
+      "speeds": [
+        "fast"
       ]
     },
     {
@@ -1452,6 +1470,9 @@
       ],
       "drivers": [
         "codex"
+      ],
+      "speeds": [
+        "fast"
       ]
     },
     {
@@ -1464,6 +1485,10 @@
       ],
       "drivers": [
         "codex"
+      ],
+      "speeds": [
+        "fast",
+        "ultrafast"
       ]
     },
     {
@@ -3106,6 +3131,9 @@
       ],
       "drivers": [
         "claude-code"
+      ],
+      "speeds": [
+        "fast"
       ]
     },
     {

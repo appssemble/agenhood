@@ -23,6 +23,13 @@ class ModelInfo(BaseModel):
     label: str = Field(description="Human-readable display name for the model.")
     category: str = Field(description="Catalog category grouping for the model.")
     drivers: list[str] = Field(description="Agent drivers that can run this model.")
+    speeds: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Faster serving tiers (`fast`, `ultrafast`) the model offers through "
+            "the codex or claude-code driver's speed setting."
+        ),
+    )
     available: bool = Field(
         description="True when the caller's tenant has a credential that can run the model."
     )

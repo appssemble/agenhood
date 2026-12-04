@@ -7,7 +7,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 
 import json  # noqa: E402
 
-from gen_model_catalog import parse_codex_models, parse_model_ids  # noqa: E402
+from gen_model_catalog import (  # noqa: E402
+    parse_codex_models,
+    parse_codex_speeds,
+    parse_model_ids,
+)
 
 
 def test_parse_codex_models_keeps_listed_drops_hidden() -> None:
@@ -93,3 +97,17 @@ def test_placeholder_go_auth_configures_opencode_providers() -> None:
     for provider in ("opencode", "opencode-go"):
         assert _PLACEHOLDER_GO_AUTH[provider]["type"] == "api"
         assert _PLACEHOLDER_GO_AUTH[provider]["key"]
+
+
+def test_parse_codex_speeds_keeps_known_tiers_of_listed_models() -> None:
+    text = json.dumps({"models": [
+        {"slug": "gpt-6.2-sol", "visibility": "list",
+         "additional_speed_tiers": ["fast", "ultrafast"]},
+        {"slug": "gpt-6-luna", "visibility": "list", "additional_speed_tiers": ["fast", "warp"]},
+        {"slug": "gpt-5.6-luna", "visibility": "list"},
+        {"slug": "codex-auto-review", "visibility": "hide", "additional_speed_tiers": ["fast"]},
+    ]})
+    assert parse_codex_speeds(text) == {
+        "gpt-6.2-sol": ["fast", "ultrafast"],
+        "gpt-6-luna": ["fast"],
+    }

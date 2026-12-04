@@ -51,20 +51,29 @@ _PROVIDER_DRIVERS = {
 # `--model opus`), so selection always takes effect and never silently degrades
 # to the CLI default. Mirrors the codex pattern of an authoritative runnable set.
 _CLAUDE_CODE_ALIASES = ("opus", "sonnet", "haiku")
+# Claude Code fast mode runs only on Opus.
+_CLAUDE_CODE_SPEEDS = {"opus": ["fast"]}
 
 
 def _claude_code_alias_entries() -> list[dict]:  # type: ignore[type-arg]
     return [
-        {
+        _with_speeds({
             "id": alias,
             "provider": "anthropic",
             "label": alias,
             "category": "api_key",
             "credentials": ["anthropic_api_key", "anthropic_subscription"],
             "drivers": ["claude-code"],
-        }
+        }, _CLAUDE_CODE_SPEEDS.get(alias))
         for alias in _CLAUDE_CODE_ALIASES
     ]
+
+
+def _with_speeds(entry: dict, speeds: list[str] | None) -> dict:  # type: ignore[type-arg]
+    """Add the driver-native speed tiers, leaving entries without any unchanged."""
+    if speeds:
+        entry["speeds"] = list(speeds)
+    return entry
 
 
 def _label(model_id: str) -> str:
@@ -111,6 +120,7 @@ def build_catalog_entries(
     sub_ids: list[str],
     codex_ids: list[str] | None = None,
     go_ids: list[str] | None = None,
+    codex_speeds: dict[str, list[str]] | None = None,
 ) -> list[dict]:  # type: ignore[type-arg]
     """Classify `opencode models` ids into catalog entries (pure).
 
@@ -122,7 +132,10 @@ def build_catalog_entries(
                list become codex-only subscription entries.
     go_ids:    from a query with an opencode (Zen/Go) key configured — adds the
                opencode-go/* plan models. Duplicates of base ids are deduped.
+    codex_speeds: speed tiers per codex slug (``additional_speed_tiers``), kept
+               only on entries the codex driver can run.
     """
+    speeds_by_id = codex_speeds or {}
     sub_set = {m for m in sub_ids if m.startswith("openai/")}
     codex_set = None if codex_ids is None else set(codex_ids)
     out: list[dict] = []  # type: ignore[type-arg]
@@ -177,25 +190,25 @@ def build_catalog_entries(
                 drivers.remove("vanilla")
             if "api" in drivers:
                 drivers.remove("api")
-        out.append({
+        out.append(_with_speeds({
             "id": entry_id,
             "provider": provider,
             "label": _label(model_id),
             "category": category,
             "credentials": creds,
             "drivers": drivers,
-        })
+        }, speeds_by_id.get(entry_id) if "codex" in drivers else None))
     # codex can serve models before opencode's bundled list knows them; codex
     # is the authority on its own set, so add those as codex-only entries.
     for codex_id in sorted((codex_set or set()) - seen):
-        out.append({
+        out.append(_with_speeds({
             "id": codex_id,
             "provider": "openai",
             "label": codex_id,
             "category": "subscription",
             "credentials": ["openai_subscription"],
             "drivers": ["codex"],
-        })
+        }, speeds_by_id.get(codex_id)))
     # claude-code is offered only via family aliases (see _CLAUDE_CODE_ALIASES).
     out.extend(_claude_code_alias_entries())
     return out
@@ -209,6 +222,7 @@ class ModelEntry:
     category: str
     credentials: tuple[str, ...]
     drivers: tuple[str, ...]
+    speeds: tuple[str, ...] = ()
 
 
 def _default_path() -> Path:
@@ -227,6 +241,7 @@ def load_catalog(path: Path | None = None) -> list[ModelEntry]:
         ModelEntry(
             id=m["id"], provider=m["provider"], label=m["label"], category=m["category"],
             credentials=tuple(m.get("credentials", [])), drivers=tuple(m.get("drivers", [])),
+            speeds=tuple(m.get("speeds", [])),
         )
         for m in data.get("models", [])
     ]
@@ -244,6 +259,13 @@ def is_valid(catalog: list[ModelEntry], model_id: str, driver: str) -> bool:
         if e.id == model_id:
             return driver in e.drivers
     return False
+
+
+def supports_speed(catalog: list[ModelEntry], model_id: str, speed: str) -> bool:
+    """True if the model offers this speed tier. An empty catalog skips the check."""
+    if not catalog:
+        return True
+    return any(e.id == model_id and speed in e.speeds for e in catalog)
 
 
 # Per driver, the providers whose ``oauth_subscription`` the driver can actually
@@ -325,6 +347,7 @@ def annotate(
         out.append({
             "id": e.id, "provider": e.provider, "label": e.label,
             "category": e.category, "drivers": list(e.drivers),
+            "speeds": list(e.speeds),
             "available": bool(satisfied),
             "requires": [] if satisfied else [c for c in usable if c != "keyless"],
         })
