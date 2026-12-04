@@ -10,7 +10,7 @@ from agentcore.drivers.base import DRIVERS
 from agentcore.models import AgentConfig
 from control_plane.errors import APIError as APIErrorLike  # re-exported for tests  # noqa: F401
 from control_plane.errors import validation_error
-from control_plane.model_catalog import is_valid, load_catalog
+from control_plane.model_catalog import is_valid, load_catalog, supports_speed
 
 _CATALOG_CACHE: list | None = None  # type: ignore[type-arg]
 
@@ -33,6 +33,9 @@ REASONING_SUMMARY_DRIVERS = {"codex"}
 
 # Drivers that can narrate progress as `progress` events (AgentConfig.progress_updates).
 PROGRESS_UPDATES_DRIVERS = {"codex"}
+
+# Drivers whose CLI can ask for a faster serving tier (AgentConfig.speed).
+SPEED_DRIVERS = {"codex", "claude-code"}
 
 # Boolean AgentConfig flags that only some drivers can turn on.
 DRIVER_FLAGS = {
@@ -107,6 +110,17 @@ def validate_config(config: AgentConfig, tenant_limits: dict[str, Any]) -> None:
         if getattr(config, flag) and config.driver not in drivers:
             raise validation_error(
                 f"driver '{config.driver}' does not support {flag}", field=flag
+            )
+
+    # 3c. Speed only where the driver can ask for it and the model offers it.
+    if config.speed is not None:
+        if config.driver not in SPEED_DRIVERS:
+            raise validation_error(
+                f"driver '{config.driver}' does not support speed", field="speed"
+            )
+        if not supports_speed(_catalog(), config.model, config.speed):
+            raise validation_error(
+                f"model '{config.model}' does not offer {config.speed} speed", field="speed"
             )
 
     # 4. Prompt mode legal.
