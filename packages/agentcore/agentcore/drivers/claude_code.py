@@ -29,7 +29,7 @@ from agentcore.drivers.base import (
     _coerce_token_pair,
     register,
 )
-from agentcore.drivers.cli_stream import classify_json_line
+from agentcore.drivers.cli_stream import classify_json_line, log_payload
 from agentcore.drivers.mcp_config import render_claude_mcp_json
 from agentcore.drivers.session_state import read_session_state, write_session_state
 from agentcore.drivers.skills_md import write_skills
@@ -79,6 +79,7 @@ def build_command(
     system_prompt: str | None = None,
     system_prompt_mode: str = "augment",
     json_schema: str | None = None,
+    fast: bool = False,
 ) -> list[str]:
     """Build the ``claude -p`` invocation (prompt is fed on stdin)."""
     cmd = [
@@ -106,6 +107,8 @@ def build_command(
         cmd += ["--json-schema", json_schema]
     if effort:
         cmd += ["--effort", effort]
+    if fast:
+        cmd += ["--settings", json.dumps({"fastMode": True})]
     if resume_session_id:
         cmd += ["-r", resume_session_id]
     if mcp_config:
@@ -170,6 +173,15 @@ def result_usage(event: dict[str, Any]) -> tuple[int, int] | None:
     if not isinstance(usage, dict):
         return None
     return _coerce_token_pair(usage.get("input_tokens"), usage.get("output_tokens"))
+
+
+def result_speed(event: dict[str, Any]) -> str | None:
+    """Speed the API actually served (``standard`` or ``fast``) from a ``result`` event."""
+    if event.get("type") != "result":
+        return None
+    usage = event.get("usage")
+    speed = usage.get("speed") if isinstance(usage, dict) else None
+    return speed if isinstance(speed, str) else None
 
 
 def result_error(event: dict[str, Any]) -> str | None:
@@ -389,7 +401,7 @@ class ClaudeCodeDriver:
             resume_session_id=resume_session_id, effort=config.effort,
             system_prompt=config.system_prompt or None,
             system_prompt_mode=config.system_prompt_mode,
-            json_schema=json_schema_arg,
+            json_schema=json_schema_arg, fast=config.speed == "fast",
         )
         child_env = build_env(
             sandbox.build_child_env(env),
@@ -426,6 +438,7 @@ class ClaudeCodeDriver:
         last_text: str | None = None
         last_structured: Any = None
         error_msg: str | None = None
+        served_speed: str | None = None
         tokens_in = 0
         tokens_out = 0
         try:
@@ -487,6 +500,7 @@ class ClaudeCodeDriver:
                     err = result_error(value)
                     if err is not None:
                         error_msg = err
+                    served_speed = result_speed(value) or served_speed
                     usage = result_usage(value)
                     if usage is not None:
                         tokens_in += usage[0]
@@ -512,6 +526,14 @@ class ClaudeCodeDriver:
                 },
             )
             return TaskResult(success=False, reason="claude_code_error")
+
+        if config.speed and served_speed and served_speed != config.speed:
+            await emit("log", log_payload(
+                "speed_not_granted", level="warn",
+                message=f"{config.speed} mode was requested but the task ran at "
+                        f"{served_speed} speed",
+                data={"requested": config.speed, "served": served_speed},
+            ))
 
         if rc == 0 and error_msg is None:
             if structured:

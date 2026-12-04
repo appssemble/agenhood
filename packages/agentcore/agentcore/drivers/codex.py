@@ -302,6 +302,10 @@ def thread_resume_params(
     return params
 
 
+# AgentConfig.speed -> codex service tier id (`codex debug models` service_tiers).
+SERVICE_TIERS = {"fast": "priority", "ultrafast": "ultrafast"}
+
+
 def turn_start_params(
     *,
     thread_id: str,
@@ -309,11 +313,14 @@ def turn_start_params(
     effort: str | None,
     reasoning_summary: bool,
     output_schema: dict[str, Any] | None,
+    speed: str | None = None,
 ) -> dict[str, Any]:
     params: dict[str, Any] = {"threadId": thread_id,
                               "input": [{"type": "text", "text": prompt}]}
     if effort:
         params["effort"] = effort
+    if speed:
+        params["serviceTier"] = SERVICE_TIERS[speed]
     if reasoning_summary:
         params["summary"] = "auto"
     if output_schema is not None:
@@ -804,7 +811,7 @@ class CodexDriver:
         def turn_params(tid: str) -> dict[str, Any]:
             return turn_start_params(thread_id=tid, prompt=prompt, effort=config.effort,
                                      reasoning_summary=config.reasoning_summary,
-                                     output_schema=output_schema)
+                                     output_schema=output_schema, speed=config.speed)
 
         async def note_spare(outcome: str, reason: str | None = None) -> None:
             data = {"outcome": outcome} if reason is None else {"outcome": outcome,

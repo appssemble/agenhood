@@ -57,6 +57,7 @@ SystemPromptMode = Literal["augment", "replace"]
 # Unified reasoning-effort scale (drivers map it to their CLI flag; None ⇒ no
 # flag, the CLI/model default applies).
 Effort = Literal["low", "medium", "high", "max"]
+Speed = Literal["fast", "ultrafast"]
 
 
 class ContextSpec(BaseModel):
@@ -86,6 +87,10 @@ class AgentConfig(BaseModel):
     # Keep one warm codex instance ready for the next task while the container
     # has a free task slot (codex only; other drivers ignore it).
     hot_spare: bool = True
+    # Faster, pricier serving tier the driver CLI asks for (codex: service tier,
+    # claude-code: fast mode). None ⇒ standard speed. The provider may still
+    # serve standard speed.
+    speed: Speed | None = None
     # Per-container task-limit overrides. None ⇒ fall back to the tenant default;
     # when set they become this container's default (still capped at the tenant
     # ceiling) for tasks that don't request their own bound. See limits.resolve_limits.

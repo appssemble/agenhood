@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 import pytest
 
@@ -658,3 +659,65 @@ def test_claude_code_supports_structured_output():
     from agentcore.drivers.claude_code import ClaudeCodeDriver
 
     assert ClaudeCodeDriver.capabilities.supports_structured_output is True
+
+
+def _result_line(speed):
+    return json.dumps({
+        "type": "result", "subtype": "success", "result": "ok", "is_error": False,
+        "usage": {"input_tokens": 1, "output_tokens": 1, "speed": speed},
+    }) + "\n"
+
+
+async def _run_with_speed(monkeypatch, tmp_path, *, speed, served):
+    captured: dict = {}
+    proc = FakeProc([_result_line(served)], returncode=0)
+
+    async def fake_spawn(argv, *, cwd, env, **kwargs):
+        captured["argv"] = argv
+        proc.returncode = None
+        return proc
+
+    monkeypatch.setattr("agentcore.sandbox.spawn_untrusted", fake_spawn)
+    events, emit = collector()
+
+    from agentcore.drivers.claude_code import ClaudeCodeDriver
+
+    result = await ClaudeCodeDriver().run(
+        task=TaskBody(prompt="hi"),
+        config=AgentConfig(driver="claude-code", model="opus", speed=speed),
+        limits=LIMITS, credential="sk-ant-1", emit=emit, cancel=asyncio.Event(),
+        workspace=str(tmp_path),
+    )
+    return result, events, captured["argv"]
+
+
+def _speed_warnings(events):
+    return [p for t, p in events if t == "log" and p.get("op") == "speed_not_granted"]
+
+
+@pytest.mark.asyncio
+async def test_fast_mode_warns_when_served_at_standard_speed(monkeypatch, tmp_path):
+    result, events, argv = await _run_with_speed(
+        monkeypatch, tmp_path, speed="fast", served="standard"
+    )
+
+    assert result.success is True
+    assert "--settings" in argv
+    [warning] = _speed_warnings(events)
+    assert warning["level"] == "warn"
+    assert warning["data"] == {"requested": "fast", "served": "standard"}
+
+
+@pytest.mark.asyncio
+async def test_fast_mode_granted_has_no_warning(monkeypatch, tmp_path):
+    _, events, _ = await _run_with_speed(monkeypatch, tmp_path, speed="fast", served="fast")
+    assert _speed_warnings(events) == []
+
+
+@pytest.mark.asyncio
+async def test_standard_speed_has_no_warning(monkeypatch, tmp_path):
+    _, events, argv = await _run_with_speed(
+        monkeypatch, tmp_path, speed=None, served="standard"
+    )
+    assert "--settings" not in argv
+    assert _speed_warnings(events) == []

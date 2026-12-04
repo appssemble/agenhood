@@ -371,6 +371,19 @@ def test_turn_start_params():
     assert full["outputSchema"] == schema
 
 
+def test_turn_start_params_service_tier():
+    from agentcore.drivers.codex import turn_start_params
+
+    def tier(speed):
+        return turn_start_params(thread_id="thr_1", prompt="hi", effort=None,
+                                 reasoning_summary=False, output_schema=None,
+                                 speed=speed).get("serviceTier")
+
+    assert tier(None) is None
+    assert tier("fast") == "priority"
+    assert tier("ultrafast") == "ultrafast"
+
+
 def test_native_output_schema():
     from agentcore.drivers.codex import native_output_schema, progress_envelope_schema
 
