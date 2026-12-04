@@ -63,7 +63,7 @@ RUN --mount=type=cache,target=/var/cache/apt,id=apt-runtime-${TARGETARCH} \
 # Best-effort per spec §3.5.2 / index §11.5: if the npm install fails at
 # build time (e.g. package not yet published), the build continues and the
 # driver handles the missing binary gracefully at runtime.
-ARG OPENCODE_VERSION=1.18.32
+ARG OPENCODE_VERSION=1.19.6
 RUN npm install -g opencode-ai@${OPENCODE_VERSION} \
     && opencode --version \
     || echo "WARNING: opencode-ai@${OPENCODE_VERSION} install failed (best-effort, driver will handle at runtime)"
@@ -74,7 +74,7 @@ RUN npm install -g opencode-ai@${OPENCODE_VERSION} \
 # the prebuilt musl release binary rather than the npm package so codex needs no
 # Node runtime at all (the binary is self-contained). Verified: the tarball
 # contains a single file `codex-<target>` which we rename to `codex`.
-ARG CODEX_VERSION=0.157.1
+ARG CODEX_VERSION=0.174.0
 RUN set -eux; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in \
@@ -121,7 +121,7 @@ RUN set -eux; \
 
 # --- claude-code: Anthropic's official CLI; the claude-code driver shells out to it ---
 # Best-effort like opencode/codex: a download failure must not break the build.
-ARG CLAUDE_CODE_VERSION=2.1.212
+ARG CLAUDE_CODE_VERSION=2.1.336
 RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} \
     && claude --version \
     || echo "WARNING: @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} install failed (best-effort, driver handles at runtime)"
