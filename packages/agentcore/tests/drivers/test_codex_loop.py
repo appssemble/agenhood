@@ -37,6 +37,7 @@ class FakeAppServer:
         self.alive = True
         self.terminated = False
         self.closed = False
+        self.discarded = 0
 
     async def request(self, method, params, timeout=None):  # noqa: ASYNC109
         self.requests.append((method, params))
@@ -62,6 +63,9 @@ class FakeAppServer:
 
     def abort(self):
         self.terminate()
+
+    def discard_messages(self):
+        self.discarded += 1
 
     async def close(self, timeout=5.0):  # noqa: ASYNC109
         self.closed = True
@@ -1065,3 +1069,170 @@ def test_codex_config_is_chowned_before_it_appears(monkeypatch, tmp_path):
 
     assert chowned == [(str(final.with_suffix(".toml.tmp")), False)]
     assert final.exists()
+
+
+# Kept sessions
+
+
+async def first_session_turn(driver, server, *, tmp_path, config=None):
+    """Runs the session's first turn on ``server``, which is then kept."""
+    result, _ = await run_on(driver, config=config, tmp_path=tmp_path, session_id="s1",
+                             session_is_continuation=False)
+    assert result.success
+    assert not server.closed
+    return server
+
+
+@pytest.mark.asyncio
+async def test_session_next_turn_runs_on_the_kept_app_server(monkeypatch, tmp_path):
+    server = FakeAppServer(answer("one"), thread_id="thr_a")
+    starts = patch_servers(monkeypatch, [server])
+    driver = spare_driver()
+    driver.set_capacity_check(lambda: False)
+    await first_session_turn(driver, server, tmp_path=tmp_path)
+
+    server.messages = answer("two")
+    result, events = await run_on(driver, tmp_path=tmp_path, session_id="s1",
+                                  session_is_continuation=True)
+
+    assert [(log["outcome"], log["reason"]) for log in spare_logs(events)] == [
+        ("hit", "session")]
+    assert result.output == "two"
+    assert len(starts) == 1
+    assert "thread/resume" not in server.methods()
+    assert [p["threadId"] for p in server.params("turn/start")] == ["thr_a", "thr_a"]
+    assert server.discarded == 1
+
+
+@pytest.mark.asyncio
+async def test_another_session_never_gets_a_kept_app_server(monkeypatch, tmp_path):
+    from agentcore.drivers.session_state import write_session_state
+
+    kept = FakeAppServer(answer("one"), thread_id="thr_a")
+    other = FakeAppServer(answer("two"))
+    patch_servers(monkeypatch, [kept, other])
+    driver = spare_driver()
+    driver.set_capacity_check(lambda: False)
+    await first_session_turn(driver, kept, tmp_path=tmp_path)
+
+    write_session_state(str(tmp_path), "codex", "s2", {"thread_id": "thr_a"})
+    _, events = await run_on(driver, tmp_path=tmp_path, session_id="s2",
+                             session_is_continuation=True)
+
+    assert spare_logs(events)[0]["reason"] == "resume"
+    assert len(kept.params("turn/start")) == 1
+    assert not kept.terminated
+    assert other.methods()[:2] == ["thread/resume", "turn/start"]
+
+
+@pytest.mark.asyncio
+async def test_changed_settings_stop_the_kept_app_server_before_resuming(monkeypatch, tmp_path):
+    kept = FakeAppServer(answer("one"), thread_id="thr_a")
+    cold = FakeAppServer(answer("two"))
+    patch_servers(monkeypatch, [kept, cold])
+    driver = spare_driver()
+    driver.set_capacity_check(lambda: False)
+    await first_session_turn(driver, kept, tmp_path=tmp_path)
+
+    other = AgentConfig(driver="codex", model="gpt-5-codex", system_prompt="Other.", tools=[])
+    result, events = await run_on(driver, config=other, tmp_path=tmp_path, session_id="s1",
+                                  session_is_continuation=True)
+
+    assert kept.terminated
+    assert spare_logs(events)[0]["reason"] == "resume"
+    assert cold.params("thread/resume")[0]["threadId"] == "thr_a"
+    assert result.output == "two"
+
+
+@pytest.mark.asyncio
+async def test_failed_turn_on_kept_app_server_resumes_cold(monkeypatch, tmp_path):
+    kept = FakeAppServer(answer("one"), thread_id="thr_a")
+    cold = FakeAppServer(answer("two"))
+    patch_servers(monkeypatch, [kept, cold])
+    driver = spare_driver()
+    driver.set_capacity_check(lambda: False)
+    await first_session_turn(driver, kept, tmp_path=tmp_path)
+
+    kept.fail = {"turn/start": "thread not loaded"}
+    result, events = await run_on(driver, tmp_path=tmp_path, session_id="s1",
+                                  session_is_continuation=True)
+
+    assert [(log["outcome"], log["reason"]) for log in spare_logs(events)] == [
+        ("hit", "session"), ("miss", "dead")]
+    assert kept.terminated
+    assert cold.methods()[:2] == ["thread/resume", "turn/start"]
+    assert [e for t, e in events if t == "codex_event"
+            and e["raw"]["type"] == "thread.started"] == [
+        {"raw": {"type": "thread.started", "thread_id": "thr_a"}}]
+    assert result.output == "two"
+
+
+@pytest.mark.asyncio
+async def test_hot_spare_off_keeps_no_session_app_server(monkeypatch, tmp_path):
+    server = FakeAppServer(answer("one"), thread_id="thr_a")
+    patch_servers(monkeypatch, [server])
+    driver = spare_driver()
+    config = cfg().model_copy(update={"hot_spare": False})
+
+    await run_on(driver, config=config, tmp_path=tmp_path, session_id="s1",
+                 session_is_continuation=False)
+
+    assert server.closed
+    assert len(driver._sessions) == 0
+
+
+@pytest.mark.asyncio
+async def test_hot_spare_off_stops_a_kept_app_server_before_resuming(monkeypatch, tmp_path):
+    kept = FakeAppServer(answer("one"), thread_id="thr_a")
+    cold = FakeAppServer(answer("two"))
+    patch_servers(monkeypatch, [kept, cold])
+    driver = spare_driver()
+    driver.set_capacity_check(lambda: False)
+    await first_session_turn(driver, kept, tmp_path=tmp_path)
+
+    config = cfg().model_copy(update={"hot_spare": False})
+    result, _ = await run_on(driver, config=config, tmp_path=tmp_path, session_id="s1",
+                             session_is_continuation=True)
+
+    assert kept.terminated
+    assert cold.methods()[:2] == ["thread/resume", "turn/start"]
+    assert result.output == "two"
+
+
+@pytest.mark.asyncio
+async def test_failed_session_turn_keeps_no_app_server(monkeypatch, tmp_path):
+    server = FakeAppServer([note("turn/started"), turn_completed("failed")], thread_id="thr_a")
+    patch_servers(monkeypatch, [server])
+    driver = spare_driver()
+    driver.set_capacity_check(lambda: False)
+
+    await run_on(driver, tmp_path=tmp_path, session_id="s1", session_is_continuation=False)
+
+    assert server.closed
+    assert len(driver._sessions) == 0
+
+
+@pytest.mark.asyncio
+async def test_one_off_task_keeps_no_app_server(monkeypatch, tmp_path):
+    server = FakeAppServer(answer("one"))
+    patch_servers(monkeypatch, [server])
+    driver = spare_driver()
+    driver.set_capacity_check(lambda: False)
+
+    await run_on(driver, tmp_path=tmp_path)
+
+    assert server.closed
+    assert len(driver._sessions) == 0
+
+
+@pytest.mark.asyncio
+async def test_close_spare_stops_kept_session_app_servers(monkeypatch, tmp_path):
+    server = FakeAppServer(answer("one"), thread_id="thr_a")
+    patch_servers(monkeypatch, [server])
+    driver = spare_driver()
+    driver.set_capacity_check(lambda: False)
+    await first_session_turn(driver, server, tmp_path=tmp_path)
+
+    await driver.close_spare()
+
+    assert server.terminated

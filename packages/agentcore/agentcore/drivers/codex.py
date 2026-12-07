@@ -44,7 +44,9 @@ process, the same constraint opencode solves with XDG).
 Hot spare (``codex_spare``): while the container has a free task slot the
 driver keeps one more app-server with a thread already started, built from the
 last task's settings. A new-thread task with the same settings claims it and
-only sends its turn. Each attempt logs ``codex_spare`` with the outcome.
+only sends its turn. After a session's turn completes, its app-server stays open
+for a few minutes, so the session's next turn skips starting and resuming. Each
+attempt logs ``codex_spare`` with the outcome.
 """
 
 from __future__ import annotations
@@ -75,7 +77,7 @@ from agentcore.drivers.codex_appserver import (
     start_app_server,
 )
 from agentcore.drivers.codex_events import ExecEventTranslator
-from agentcore.drivers.codex_spare import SparePool, SpareRecipe, fingerprint
+from agentcore.drivers.codex_spare import KeptSessions, SparePool, SpareRecipe, fingerprint
 from agentcore.drivers.mcp_config import (
     codex_mcp_env,
     render_codex_mcp_toml,
@@ -579,6 +581,7 @@ class CodexDriver:
 
     def __init__(self) -> None:
         self._spares = SparePool(_start_app_server)
+        self._sessions = KeptSessions()
 
     def set_capacity_check(self, check: Callable[[], bool]) -> None:
         """The shim's "is there a free task slot" check; spares are only built when it says yes."""
@@ -588,6 +591,8 @@ class CodexDriver:
         self._spares.refill()
 
     async def close_spare(self) -> None:
+        """Stop the spare and every kept session app-server."""
+        self._sessions.close()
         await self._spares.close()
 
     async def _start_thread(self, recipe: SpareRecipe) -> tuple[Any, str]:
@@ -833,18 +838,40 @@ class CodexDriver:
         client: Any = None
         try:
             if resume_thread_id:
-                await note_spare("miss", "resume")
-                client = await bounded(start_app_server(cmd, cwd=workspace, env=child_env))
-                await bounded(client.request(
-                    "thread/resume",
-                    thread_resume_params(thread_id=resume_thread_id, workspace=workspace,
-                                         model=model, instructions=instructions),
-                    timeout=THREAD_REQUEST_TIMEOUT_SECONDS,
-                ))
                 thread_id = resume_thread_id
-                await thread_started(thread_id)
-                await bounded(client.request("turn/start", turn_params(thread_id),
-                                             timeout=THREAD_REQUEST_TIMEOUT_SECONDS))
+                kept = None
+                if session_id is not None:
+                    # Taken even when spares are off, so no kept process holds this thread.
+                    kept, _ = self._sessions.take(session_id, thread_id, recipe.fingerprint)
+                    if kept is not None and not config.hot_spare:
+                        kept.abort()
+                        kept = None
+                if kept is not None:
+                    client = kept
+                    await note_spare("hit", "session")
+                    await thread_started(thread_id)
+                    try:
+                        await bounded(client.request("turn/start", turn_params(thread_id),
+                                                     timeout=THREAD_REQUEST_TIMEOUT_SECONDS))
+                    except AppServerError:
+                        # No turn ran, so resuming cold cannot repeat any work.
+                        client.abort()
+                        client = None
+                        await note_spare("miss", "dead")
+                if client is None:
+                    if kept is None:
+                        await note_spare("miss", "resume")
+                    client = await bounded(start_app_server(cmd, cwd=workspace, env=child_env))
+                    await bounded(client.request(
+                        "thread/resume",
+                        thread_resume_params(thread_id=thread_id, workspace=workspace,
+                                             model=model, instructions=instructions),
+                        timeout=THREAD_REQUEST_TIMEOUT_SECONDS,
+                    ))
+                    if kept is None:
+                        await thread_started(thread_id)
+                    await bounded(client.request("turn/start", turn_params(thread_id),
+                                                 timeout=THREAD_REQUEST_TIMEOUT_SECONDS))
             else:
                 if config.hot_spare:
                     spare, reason = await bounded(self._spares.claim(recipe.fingerprint))
@@ -897,11 +924,16 @@ class CodexDriver:
                 client.abort()
             raise
 
+        def keep(done: Any, tid: str) -> bool:
+            if session_id is None or not config.hot_spare:
+                return False
+            return self._sessions.park(session_id, tid, recipe.fingerprint, done)
+
         return await self._drive_turn(
             client, thread_id=thread_id, translator=translator, state=state, emit=emit,
             cancel=cancel, start=start, limits=limits, progress_updates=config.progress_updates,
             latest_thread_id=latest_thread_id, structured=structured,
-            delete_thread=delete_thread,
+            delete_thread=delete_thread, keep=keep,
         )
 
     async def _drive_turn(
@@ -919,10 +951,13 @@ class CodexDriver:
         latest_thread_id: dict[str, str | None],
         structured: bool,
         delete_thread: bool,
+        keep: Callable[[Any, str], bool] | None = None,
     ) -> TaskResult:
         """Stream one started turn to its end and map the outcome to a TaskResult.
 
-        ``start`` is when the attempt began; its time budget counts from there."""
+        ``start`` is when the attempt began; its time budget counts from there.
+        After a completed turn, ``keep`` may take the app-server instead of it
+        being closed."""
         status: str | None = None
         returncode: int | None = None
         try:
@@ -973,7 +1008,8 @@ class CodexDriver:
             )
             return TaskResult(success=False, reason="codex_error")
         finally:
-            await client.close()
+            if not (status == "completed" and keep is not None and keep(client, thread_id)):
+                await client.close()
 
         if status == "completed":
             output = state.final if state.final is not None else ""

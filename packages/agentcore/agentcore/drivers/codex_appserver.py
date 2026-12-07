@@ -82,6 +82,11 @@ class AppServerClient:
         except TimeoutError:
             return None
 
+    def discard_messages(self) -> None:
+        """Drop queued notifications and stderr lines, such as those left from a previous turn."""
+        while not self._messages.empty():
+            self._messages.get_nowait()
+
     def terminate(self) -> None:
         sandbox.terminate(self._proc)
 

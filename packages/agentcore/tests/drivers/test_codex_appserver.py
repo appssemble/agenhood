@@ -60,6 +60,19 @@ async def test_notifications_arrive_in_order(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_discard_messages_drops_what_is_queued(tmp_path):
+    client = await start(tmp_path)
+    try:
+        await client.request("test/emit", {"messages": [
+            {"method": "turn/completed", "params": {"n": 1}},
+        ]})
+        client.discard_messages()
+        assert await client.next_message(0.2) is None
+    finally:
+        await client.close()
+
+
+@pytest.mark.asyncio
 async def test_server_requests_are_declined(tmp_path):
     client = await start(tmp_path)
     try:

@@ -85,7 +85,8 @@ class AgentConfig(BaseModel):
     # is emitted as a `progress` event (codex only).
     progress_updates: bool = False
     # Keep one warm codex instance ready for the next task while the container
-    # has a free task slot (codex only; other drivers ignore it).
+    # has a free task slot, and keep a session's instance open for a few minutes
+    # after its turn for the session's next turn (codex only; other drivers ignore it).
     hot_spare: bool = True
     # Faster, pricier serving tier the driver CLI asks for (codex: service tier,
     # claude-code: fast mode). None ⇒ standard speed. The provider may still

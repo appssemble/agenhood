@@ -3,7 +3,13 @@ import asyncio
 import pytest
 
 from agentcore.drivers.codex_appserver import AppServerError
-from agentcore.drivers.codex_spare import MAX_BUILD_FAILURES, SparePool, SpareRecipe, fingerprint
+from agentcore.drivers.codex_spare import (
+    MAX_BUILD_FAILURES,
+    KeptSessions,
+    SparePool,
+    SpareRecipe,
+    fingerprint,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -14,6 +20,7 @@ class FakeClient:
         self.fail = fail
         self.alive = True
         self.aborted = False
+        self.discarded = 0
         self.requests = []
 
     async def request(self, method, params, timeout=None):  # noqa: ASYNC109
@@ -25,6 +32,9 @@ class FakeClient:
     def abort(self):
         self.aborted = True
         self.alive = False
+
+    def discard_messages(self):
+        self.discarded += 1
 
 
 class FakeStarter:
@@ -308,3 +318,117 @@ async def test_nothing_is_built_after_close():
 
     assert starter.calls == []
     assert await p.claim(fingerprint("b")) == (None, "none")
+
+
+# Kept sessions
+
+
+@pytest.mark.asyncio
+async def test_kept_session_goes_back_to_the_same_session_and_thread():
+    kept = KeptSessions()
+    client = FakeClient("thr_a")
+    assert kept.park("s1", "thr_a", "fp", client)
+
+    assert kept.take("s1", "thr_a", "fp") == (client, "hit")
+    assert client.discarded == 1
+    assert not client.aborted
+    assert kept.take("s1", "thr_a", "fp") == (None, "none")
+
+
+@pytest.mark.asyncio
+async def test_kept_session_is_never_handed_to_another_session():
+    kept = KeptSessions()
+    client = FakeClient("thr_a")
+    kept.park("s1", "thr_a", "fp", client)
+
+    assert kept.take("s2", "thr_a", "fp") == (None, "none")
+    assert not client.aborted
+    assert len(kept) == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("thread_id", "fp"), [("thr_other", "fp"), ("thr_a", "fp_other")])
+async def test_kept_session_with_another_thread_or_settings_is_stopped(thread_id, fp):
+    kept = KeptSessions()
+    client = FakeClient("thr_a")
+    kept.park("s1", "thr_a", "fp", client)
+
+    assert kept.take("s1", thread_id, fp) == (None, "settings_changed")
+    assert client.aborted
+    assert len(kept) == 0
+
+
+@pytest.mark.asyncio
+async def test_dead_kept_session_is_reported():
+    kept = KeptSessions()
+    client = FakeClient("thr_a")
+    kept.park("s1", "thr_a", "fp", client)
+    client.alive = False
+
+    assert kept.take("s1", "thr_a", "fp") == (None, "dead")
+
+
+@pytest.mark.asyncio
+async def test_parking_a_session_again_stops_its_previous_app_server():
+    kept = KeptSessions()
+    first, second = FakeClient("thr_a"), FakeClient("thr_a")
+    kept.park("s1", "thr_a", "fp", first)
+    kept.park("s1", "thr_a", "fp", second)
+
+    assert first.aborted
+    assert kept.take("s1", "thr_a", "fp") == (second, "hit")
+
+
+@pytest.mark.asyncio
+async def test_the_oldest_kept_session_is_stopped_at_the_limit():
+    kept = KeptSessions(limit=2)
+    clients = [FakeClient(f"thr_{i}") for i in range(3)]
+    for i, client in enumerate(clients):
+        kept.park(f"s{i}", f"thr_{i}", "fp", client)
+
+    assert clients[0].aborted
+    assert not clients[1].aborted and not clients[2].aborted
+    assert len(kept) == 2
+
+
+@pytest.mark.asyncio
+async def test_kept_session_is_stopped_after_its_time():
+    kept = KeptSessions(keep_for=0.01)
+    client = FakeClient("thr_a")
+    kept.park("s1", "thr_a", "fp", client)
+
+    await asyncio.sleep(0.05)
+
+    assert client.aborted
+    assert kept.take("s1", "thr_a", "fp") == (None, "none")
+
+
+@pytest.mark.asyncio
+async def test_a_taken_session_is_not_stopped_by_its_old_timer():
+    kept = KeptSessions(keep_for=0.01)
+    client = FakeClient("thr_a")
+    kept.park("s1", "thr_a", "fp", client)
+    kept.take("s1", "thr_a", "fp")
+
+    await asyncio.sleep(0.05)
+
+    assert not client.aborted
+
+
+@pytest.mark.asyncio
+async def test_close_stops_kept_sessions_and_keeps_no_more():
+    kept = KeptSessions()
+    client = FakeClient("thr_a")
+    kept.park("s1", "thr_a", "fp", client)
+    kept.close()
+
+    assert client.aborted
+    assert not kept.park("s2", "thr_b", "fp", FakeClient("thr_b"))
+
+
+@pytest.mark.asyncio
+async def test_a_dead_app_server_is_not_kept():
+    client = FakeClient("thr_a")
+    client.alive = False
+
+    assert not KeptSessions().park("s1", "thr_a", "fp", client)

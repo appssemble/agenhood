@@ -10,6 +10,11 @@ settings hash to the same fingerprint. The shim decides whether the container
 has room for one (``set_capacity_check``). A spare left unused for
 ``SPARE_MAX_AGE_SECONDS`` is stopped and not replaced; the next task starts
 cold and builds a new one after it.
+
+``KeptSessions`` covers the turns a spare cannot: a session's later turns,
+which resume their own thread. After a session's turn completes, its
+app-server stays open for ``KEEP_SESSION_SECONDS`` and goes back only to that
+session resuming that thread with the same settings.
 """
 
 from __future__ import annotations
@@ -21,8 +26,11 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
-SPARE_MAX_AGE_SECONDS = 600.0
+SPARE_MAX_AGE_SECONDS = 3600.0
 MAX_BUILD_FAILURES = 3
+KEEP_SESSION_SECONDS = 300.0
+# Each kept app-server is an idle process holding memory.
+MAX_KEPT_SESSIONS = 4
 THREAD_START_TIMEOUT_SECONDS = 60.0
 
 StartFn = Callable[..., Awaitable[Any]]
@@ -176,3 +184,70 @@ class SparePool:
 def _discard(spare: Spare) -> None:
     # A thread writes no rollout before its first turn, so stopping codex leaves no thread behind.
     spare.client.abort()
+
+
+@dataclass
+class _Kept:
+    client: Any
+    thread_id: str
+    fingerprint: str
+    expiry: asyncio.TimerHandle
+
+
+class KeptSessions:
+    """App-servers left open after a session's turn, for that session's next turn.
+
+    Each belongs to one session and one thread. ``take`` removes it, so two
+    tasks never share a process, and stops any that does not fit, so a thread
+    is never open in two processes. The oldest is stopped when the limit is
+    reached."""
+
+    def __init__(
+        self, *, keep_for: float = KEEP_SESSION_SECONDS, limit: int = MAX_KEPT_SESSIONS
+    ) -> None:
+        self._keep_for = keep_for
+        self._limit = limit
+        self._kept: dict[str, _Kept] = {}
+        self._closed = False
+
+    def __len__(self) -> int:
+        return len(self._kept)
+
+    def park(self, session_id: str, thread_id: str, fp: str, client: Any) -> bool:
+        """Keep ``client`` for the session's next turn. False: not kept, the caller closes it."""
+        if self._closed or self._limit <= 0 or not client.alive:
+            return False
+        self.drop(session_id)
+        while len(self._kept) >= self._limit:
+            self.drop(next(iter(self._kept)))
+        expiry = asyncio.get_running_loop().call_later(self._keep_for, self.drop, session_id)
+        self._kept[session_id] = _Kept(client, thread_id, fp, expiry)
+        return True
+
+    def take(self, session_id: str, thread_id: str, fp: str) -> tuple[Any | None, str]:
+        """The session's app-server if it holds ``thread_id`` with these settings:
+        ``(client, "hit")``, else ``(None, reason)``."""
+        kept = self._kept.pop(session_id, None)
+        if kept is None:
+            return None, "none"
+        kept.expiry.cancel()
+        if kept.thread_id != thread_id or kept.fingerprint != fp:
+            kept.client.abort()
+            return None, "settings_changed"
+        if not kept.client.alive:
+            kept.client.abort()
+            return None, "dead"
+        kept.client.discard_messages()
+        return kept.client, "hit"
+
+    def drop(self, session_id: str) -> None:
+        kept = self._kept.pop(session_id, None)
+        if kept is not None:
+            kept.expiry.cancel()
+            kept.client.abort()
+
+    def close(self) -> None:
+        """Stop every kept app-server and keep no more."""
+        self._closed = True
+        for session_id in list(self._kept):
+            self.drop(session_id)

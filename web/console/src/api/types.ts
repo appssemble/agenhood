@@ -30,7 +30,7 @@ export interface AgentConfig {
   reasoning_summary?: boolean;
   // Narrate each step in the user's language as `progress` events, for drivers in PROGRESS_UPDATES_DRIVERS.
   progress_updates?: boolean;
-  // Keep one codex instance warm for the next task (codex only). undefined ⇒ on.
+  // Keep codex warm for the next task and a session's next turn (codex only). undefined ⇒ on.
   hot_spare?: boolean;
   // Faster serving tier, for drivers in SPEED_DRIVERS and tiers in the model's `speeds`. null/undefined ⇒ standard.
   speed?: Speed | null;

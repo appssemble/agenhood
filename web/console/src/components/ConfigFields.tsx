@@ -127,7 +127,7 @@ export function ConfigFields({
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, color: "var(--ink-2)" }}>Warm instance</div>
               <div style={{ fontSize: 11.5, color: "var(--muted)" }}>
-                Keep one codex instance ready so new tasks start about a second faster
+                Keep codex ready so new tasks and session replies start about a second faster
               </div>
             </div>
           </div>

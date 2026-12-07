@@ -203,7 +203,9 @@ class ConfigPatch(BaseModel):
         True,
         description=(
             "Keep one codex instance warm and ready for the next task while the "
-            "container has a free task slot. Only used by codex."
+            "container has a free task slot, and keep a session's instance open "
+            "for a few minutes after its turn so the session's next turn starts "
+            "faster. Only used by codex."
         ),
     )
     speed: Speed | None = Field(
