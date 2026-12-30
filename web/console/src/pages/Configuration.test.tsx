@@ -210,8 +210,8 @@ describe("Configuration editor (driver-aware)", () => {
     expect(patched.reasoning_summary).toBe(true);
   });
 
-  it("saves progress updates turned on for a codex container", async () => {
-    setup({ driver: "codex", tools: ["web_search"] });
+  it.each(["codex", "claude-code"])("saves progress updates turned on for a %s container", async (driver) => {
+    setup({ driver });
     let patched: any = null;
     server.use(http.patch("/v1/containers/con_1/config", async ({ request }) => { patched = await request.json(); return HttpResponse.json({ config: patched, assembled_prompt: "x" }); }));
     renderWithProviders(<AuthProvider><Configuration /></AuthProvider>);

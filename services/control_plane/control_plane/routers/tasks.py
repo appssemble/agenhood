@@ -143,7 +143,7 @@ class PromptTaskBody(BaseModel):
     progress_updates: bool | None = Field(
         default=None,
         description="Optional per-task override of the container's "
-        "progress_updates. Only codex supports turning it on.",
+        "progress_updates. Only codex and claude-code support turning it on.",
     )
 
 

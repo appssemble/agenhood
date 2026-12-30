@@ -21,7 +21,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from agentcore import sandbox
+from agentcore import events, sandbox
 from agentcore.drivers.base import (
     DriverCapabilities,
     DriverTemplate,
@@ -31,6 +31,7 @@ from agentcore.drivers.base import (
 )
 from agentcore.drivers.cli_stream import classify_json_line, log_payload
 from agentcore.drivers.mcp_config import render_claude_mcp_json
+from agentcore.drivers.progress import with_step_instructions
 from agentcore.drivers.session_state import read_session_state, write_session_state
 from agentcore.drivers.skills_md import write_skills
 from agentcore.models import (
@@ -85,6 +86,7 @@ def build_command(
     system_prompt_mode: str = "augment",
     json_schema: str | None = None,
     fast: bool = False,
+    progress_updates: bool = False,
 ) -> list[str]:
     """Build the ``claude -p`` invocation (prompt is fed on stdin)."""
     cmd = [
@@ -97,6 +99,10 @@ def build_command(
         FAST_OPUS_MODEL if fast and model == "opus" else model,
         "--dangerously-skip-permissions",
     ]
+    if progress_updates:
+        if not system_prompt:
+            system_prompt_mode = "augment"
+        system_prompt = with_step_instructions(system_prompt or "")
     if system_prompt:
         # The container's configured system prompt (spec §3.7 layer 1).
         # augment keeps the CLI's own harness prompt; replace overrides it.
@@ -155,6 +161,36 @@ def parse_claude_line(line: str) -> tuple[str, object | None]:
     ('ignore', None) for blank lines.
     """
     return classify_json_line(line)
+
+
+class StepNarration:
+    """Finds the text the main agent writes right before a tool call."""
+
+    def __init__(self) -> None:
+        self._message_id: str | None = None
+        self._text = ""
+
+    def feed(self, event: dict[str, Any]) -> str | None:
+        """The progress line this event completes, else None."""
+        message = event.get("message")
+        if (
+            event.get("type") != "assistant"
+            or event.get("parent_tool_use_id")
+            or not isinstance(message, dict)
+        ):
+            return None
+        if message.get("id") != self._message_id:
+            self._message_id, self._text = message.get("id"), ""
+        content = message.get("content")
+        for block in content if isinstance(content, list) else []:
+            if block.get("type") == "text":
+                self._text += block.get("text") or ""
+            elif block.get("type") == "tool_use":
+                line, self._text = self._text.strip(), ""
+                # The CLI delivers a --json-schema answer through this tool.
+                if line and block.get("name") != "StructuredOutput":
+                    return line
+        return None
 
 
 def result_text(event: dict[str, Any]) -> str | None:
@@ -407,6 +443,7 @@ class ClaudeCodeDriver:
             system_prompt=config.system_prompt or None,
             system_prompt_mode=config.system_prompt_mode,
             json_schema=json_schema_arg, fast=config.speed == "fast",
+            progress_updates=config.progress_updates,
         )
         child_env = build_env(
             sandbox.build_child_env(env),
@@ -444,6 +481,7 @@ class ClaudeCodeDriver:
         last_structured: Any = None
         error_msg: str | None = None
         served_speed: str | None = None
+        narration = StepNarration() if config.progress_updates else None
         tokens_in = 0
         tokens_out = 0
         try:
@@ -492,6 +530,9 @@ class ClaudeCodeDriver:
                 kind, value = parse_claude_line(line)
                 if kind == "event":
                     assert isinstance(value, dict)
+                    step = narration.feed(value) if narration else None
+                    if step:
+                        await emit("progress", events.progress(step))
                     await emit("claude_event", {"raw": value})
                     sid = event_session_id(value)
                     if sid:

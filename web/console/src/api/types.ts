@@ -14,7 +14,7 @@ export const EFFORT_DRIVERS: string[] = ["opencode", "claude-code", "codex"];
 // Drivers that can emit reasoning summaries (mirror of the backend gate).
 export const REASONING_SUMMARY_DRIVERS: string[] = ["codex"];
 // Drivers that can narrate progress as `progress` events (mirror of the backend gate).
-export const PROGRESS_UPDATES_DRIVERS: string[] = ["codex"];
+export const PROGRESS_UPDATES_DRIVERS: string[] = ["codex", "claude-code"];
 export type Speed = "fast" | "ultrafast";
 // Drivers whose CLI can ask for a faster serving tier (mirror of the backend gate).
 export const SPEED_DRIVERS: string[] = ["codex", "claude-code"];

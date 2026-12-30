@@ -196,7 +196,7 @@ class ConfigPatch(BaseModel):
         False,
         description=(
             "Have the agent describe each step in the user's language, emitted "
-            "as `progress` events. Only valid for codex."
+            "as `progress` events. Only valid for codex and claude-code."
         ),
     )
     hot_spare: bool = Field(

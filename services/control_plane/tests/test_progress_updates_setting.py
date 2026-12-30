@@ -1,4 +1,4 @@
-"""progress_updates: codex-only container setting with a per-task override."""
+"""progress_updates: driver-gated container setting with a per-task override."""
 from __future__ import annotations
 
 import pytest
@@ -22,12 +22,17 @@ def _cfg(driver: str = "codex", progress_updates: bool = False) -> AgentConfig:
     return AgentConfig(driver=driver, model="gpt-5.4", progress_updates=progress_updates)
 
 
-def test_progress_updates_drivers_is_codex_only():
-    assert PROGRESS_UPDATES_DRIVERS == {"codex"}
+def test_progress_updates_drivers():
+    assert PROGRESS_UPDATES_DRIVERS == {"codex", "claude-code"}
 
 
-def test_progress_updates_accepted_for_codex():
-    validate_config(AgentConfig(driver="codex", model="gpt-6.2-sol", progress_updates=True), LIMITS)
+@pytest.mark.parametrize(("driver", "model"), [("codex", "gpt-6.2-sol"), ("claude-code", "opus")])
+def test_progress_updates_accepted(driver, model):
+    validate_config(AgentConfig(driver=driver, model=model, progress_updates=True), LIMITS)
+
+
+def test_task_override_accepted_for_claude_code():
+    assert apply_progress_updates_override(_cfg("claude-code"), True).progress_updates is True
 
 
 def test_progress_updates_rejected_for_vanilla():
