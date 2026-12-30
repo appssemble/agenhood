@@ -241,6 +241,21 @@
       ]
     },
     {
+      "id": "claude-opus-5-6",
+      "provider": "anthropic",
+      "label": "claude-opus-5-6",
+      "category": "api_key",
+      "credentials": [
+        "anthropic_api_key",
+        "anthropic_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
       "id": "claude-opus-5-fast",
       "provider": "anthropic",
       "label": "claude-opus-5-fast",
@@ -298,6 +313,37 @@
         "opencode",
         "vanilla",
         "api"
+      ]
+    },
+    {
+      "id": "claude-sonnet-5-6",
+      "provider": "anthropic",
+      "label": "claude-sonnet-5-6",
+      "category": "api_key",
+      "credentials": [
+        "anthropic_api_key",
+        "anthropic_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "vanilla",
+        "api"
+      ]
+    },
+    {
+      "id": "fable",
+      "provider": "anthropic",
+      "label": "fable",
+      "category": "api_key",
+      "credentials": [
+        "anthropic_api_key",
+        "anthropic_subscription"
+      ],
+      "drivers": [
+        "claude-code"
+      ],
+      "speeds": [
+        "fast"
       ]
     },
     {
@@ -1464,12 +1510,16 @@
       "id": "gpt-6.2-astra",
       "provider": "openai",
       "label": "gpt-6.2-astra",
-      "category": "subscription",
+      "category": "api_key",
       "credentials": [
+        "openai_api_key",
         "openai_subscription"
       ],
       "drivers": [
-        "codex"
+        "opencode",
+        "codex",
+        "vanilla",
+        "api"
       ],
       "speeds": [
         "fast"
@@ -1479,16 +1529,39 @@
       "id": "gpt-6.2-sol",
       "provider": "openai",
       "label": "gpt-6.2-sol",
-      "category": "subscription",
+      "category": "api_key",
       "credentials": [
+        "openai_api_key",
         "openai_subscription"
       ],
       "drivers": [
-        "codex"
+        "opencode",
+        "codex",
+        "vanilla",
+        "api"
       ],
       "speeds": [
         "fast",
         "ultrafast"
+      ]
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "provider": "openai",
+      "label": "gpt-6.3-astra",
+      "category": "api_key",
+      "credentials": [
+        "openai_api_key",
+        "openai_subscription"
+      ],
+      "drivers": [
+        "opencode",
+        "codex",
+        "vanilla",
+        "api"
+      ],
+      "speeds": [
+        "fast"
       ]
     },
     {

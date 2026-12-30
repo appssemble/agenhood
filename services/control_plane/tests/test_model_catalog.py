@@ -66,7 +66,7 @@ def test_non_chat_models_excluded() -> None:
     # The classifier also appends the three claude-code alias entries.
     ids = {e["id"] for e in build_catalog_entries(base, [])}
     assert {"gpt-4o", "claude-opus-4-8"} <= ids
-    assert ids - {"opus", "sonnet", "haiku"} == {"gpt-4o", "claude-opus-4-8"}
+    assert ids - {"fable", "opus", "sonnet", "haiku"} == {"gpt-4o", "claude-opus-4-8"}
 
 
 def test_full_name_anthropic_does_not_offer_claude_code():
@@ -84,7 +84,7 @@ def test_claude_code_offered_only_via_family_aliases():
 
     entries = build_catalog_entries(["anthropic/claude-opus-4-8"], [], None)
     aliases = {e["id"]: e for e in entries if e["drivers"] == ["claude-code"]}
-    assert set(aliases) == {"opus", "sonnet", "haiku"}
+    assert set(aliases) == {"fable", "opus", "sonnet", "haiku"}
     for e in aliases.values():
         assert e["provider"] == "anthropic"
         assert e["credentials"] == ["anthropic_api_key", "anthropic_subscription"]

@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 import json  # noqa: E402
 
 from gen_model_catalog import (  # noqa: E402
+    newer_models,
     parse_codex_models,
     parse_codex_speeds,
     parse_model_ids,
@@ -111,3 +112,22 @@ def test_parse_codex_speeds_keeps_known_tiers_of_listed_models() -> None:
         "gpt-6.2-sol": ["fast", "ultrafast"],
         "gpt-6-luna": ["fast"],
     }
+
+
+def test_newer_models_adds_only_what_the_claude_and_codex_clis_serve() -> None:
+    assert newer_models(
+        ["anthropic/claude-old", "openai/gpt-old"],
+        ["anthropic/claude-old", "anthropic/claude-new", "openai/gpt-new",
+         "openai/gpt-new-healthcare", "opencode/other-free"],
+        ["gpt-old", "gpt-new"],
+    ) == ["anthropic/claude-new", "openai/gpt-new"]
+
+
+def test_committed_catalog_has_the_current_cli_models() -> None:
+    from control_plane.model_catalog import load_catalog
+
+    by_id = {m.id: m for m in load_catalog()}
+    assert by_id["fable"].drivers == ("claude-code",)
+    assert "vanilla" in by_id["claude-opus-5-6"].drivers
+    assert "codex" in by_id["gpt-6.3-astra"].drivers
+    assert set(by_id["gpt-6.3-astra"].credentials) == {"openai_api_key", "openai_subscription"}

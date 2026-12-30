@@ -1,5 +1,5 @@
 """Speed tiers in the catalog: codex models from `codex debug models`, the
-claude-code `opus` alias for fast mode."""
+claude-code `fable` and `opus` aliases for fast mode."""
 from __future__ import annotations
 
 import json
@@ -39,9 +39,9 @@ def test_models_codex_cannot_run_carry_no_speeds():
     assert "speeds" not in _by_id(entries)["gpt-4o"]
 
 
-def test_only_the_opus_alias_offers_claude_code_fast_mode():
+def test_only_fable_and_opus_offer_claude_code_fast_mode():
     by_id = _by_id(build_catalog_entries([], []))
-    assert by_id["opus"]["speeds"] == ["fast"]
+    assert by_id["fable"]["speeds"] == by_id["opus"]["speeds"] == ["fast"]
     assert "speeds" not in by_id["sonnet"]
     assert "speeds" not in by_id["haiku"]
 

@@ -50,9 +50,9 @@ _PROVIDER_DRIVERS = {
 # these aliases to the latest model of each family at run time (e.g.
 # `--model opus`), so selection always takes effect and never silently degrades
 # to the CLI default. Mirrors the codex pattern of an authoritative runnable set.
-_CLAUDE_CODE_ALIASES = ("opus", "sonnet", "haiku")
-# Claude Code fast mode runs only on Opus.
-_CLAUDE_CODE_SPEEDS = {"opus": ["fast"]}
+_CLAUDE_CODE_ALIASES = ("fable", "opus", "sonnet", "haiku")
+# Claude Code fast mode runs only on Fable and Opus.
+_CLAUDE_CODE_SPEEDS = {"fable": ["fast"], "opus": ["fast"]}
 
 
 def _claude_code_alias_entries() -> list[dict]:  # type: ignore[type-arg]

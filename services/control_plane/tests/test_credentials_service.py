@@ -31,6 +31,7 @@ def test_provider_for_model_maps_claude_code_aliases() -> None:
     assert provider_for_model("opus") == "anthropic"
     assert provider_for_model("sonnet") == "anthropic"
     assert provider_for_model("haiku") == "anthropic"
+    assert provider_for_model("fable") == "anthropic"
     assert provider_for_model("Opus") == "anthropic"  # case-insensitive, like the rest
 
 

@@ -9,6 +9,10 @@ MODELS_CATALOG_CODEX_AUTH is set to a path of a real ChatGPT oauth auth.json
 automatically), again with that credential to list the OpenAI Codex
 subscription models.
 
+opencode bundles its model list at release time, so models newer than that are
+added from `opencode models --refresh`: Anthropic ones, and the OpenAI ones Codex
+lists. Only additions are taken from it, never removals.
+
 Codex-driver membership comes from Codex itself: if MODELS_CATALOG_CODEX_DEBUG_AUTH
 points to a real ChatGPT auth.json (codex format — auth_mode/tokens), runs
 `codex debug models` in the image to get the authoritative, per-account list of
@@ -89,7 +93,16 @@ def parse_codex_speeds(text: str) -> dict[str, list[str]]:
     return speeds
 
 
-def _run_opencode_models(auth: dict) -> list[str]:  # type: ignore[type-arg]
+def newer_models(bundled: list[str], refreshed: list[str], codex_ids: list[str]) -> list[str]:
+    """Refreshed ids missing from the bundled list that the claude or codex CLI serves."""
+    codex = {f"openai/{slug}" for slug in codex_ids}
+    return [
+        m for m in refreshed
+        if m not in bundled and (m.startswith("anthropic/") or m in codex)
+    ]
+
+
+def _run_opencode_models(auth: dict, *, refresh: bool = False) -> list[str]:  # type: ignore[type-arg]
     with tempfile.TemporaryDirectory() as d:
         Path(d, "auth.json").write_text(json.dumps(auth))
         cmd = [
@@ -97,7 +110,7 @@ def _run_opencode_models(auth: dict) -> list[str]:  # type: ignore[type-arg]
             "--entrypoint", "sh", _IMAGE, "-c",
             "mkdir -p /home/agent/opencode && cp /seed/auth.json /home/agent/opencode/auth.json && "
             "HOME=/home/agent XDG_DATA_HOME=/home/agent XDG_CONFIG_HOME=/home/agent/.config "
-            "XDG_CACHE_HOME=/home/agent/.cache opencode models",
+            f"XDG_CACHE_HOME=/home/agent/.cache opencode models{' --refresh' if refresh else ''}",
         ]
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=180, check=True)
     return parse_model_ids(res.stdout)
@@ -177,6 +190,13 @@ def main() -> None:
         )
         codex_ids = None
         codex_speeds = None
+    newer = newer_models(
+        base, _run_opencode_models(_PLACEHOLDER_AUTH, refresh=True), codex_ids or []
+    )
+    print(f"newer than opencode's bundled list: {', '.join(newer) or 'none'}", file=sys.stderr)
+    base += newer
+    # Codex listed these for a ChatGPT account, so the subscription runs them too.
+    sub += [m for m in newer if m.startswith("openai/")]
     entries = build_catalog_entries(
         base, sub, codex_ids=codex_ids, go_ids=go, codex_speeds=codex_speeds
     )

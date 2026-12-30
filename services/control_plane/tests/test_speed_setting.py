@@ -22,6 +22,7 @@ def test_speed_drivers():
     ("codex", "gpt-6.1-sol", "fast"),
     ("codex", "gpt-6.2-sol", "ultrafast"),
     ("claude-code", "opus", "fast"),
+    ("claude-code", "fable", "fast"),
 ])
 def test_speed_accepted_where_the_model_offers_it(driver, model, speed):
     validate_config(AgentConfig(driver=driver, model=model, speed=speed), LIMITS)
