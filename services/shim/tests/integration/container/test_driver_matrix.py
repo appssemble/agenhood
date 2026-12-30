@@ -14,7 +14,7 @@ from . import scripting as sc
 
 pytestmark = pytest.mark.integration
 
-ALL_DRIVERS = ["vanilla", "opencode", "codex", "claude-code", "api"]
+ALL_DRIVERS = ["vanilla", "opencode", "codex", "claude-code", "api", "antigravity"]
 
 
 @pytest.mark.parametrize("driver", ALL_DRIVERS)

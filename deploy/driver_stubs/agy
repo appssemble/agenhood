@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""agy (Antigravity CLI) stub: renders @@SCRIPT@@ as stream-json events. The
+prompt is one JSON user message on stdin, like the real CLI."""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _stublib as s  # noqa: E402
+
+CONVERSATION = "conv-stub"
+
+
+def emit(obj):
+    sys.stdout.write(json.dumps(obj) + "\n")
+    sys.stdout.flush()
+
+
+def main() -> int:
+    script = s.parse_directive(json.loads(sys.stdin.readline())["message"]["content"])
+    s.maybe_sleep(script)
+    if s.is_never_done(script):
+        s.hang_forever()
+    if s.is_malformed(script):
+        sys.stdout.write("<<not json>>\n")
+        sys.stdout.flush()
+        return 1
+    s.materialize_files(script, os.getcwd())
+    tin, tout = s.usage(script)
+    usage = {"input_tokens": tin, "output_tokens": tout, "total_tokens": tin + tout}
+    emit({"event": "init", "conversation_id": CONVERSATION, "init": {"cwd": os.getcwd()}})
+    result = {"conversation_id": CONVERSATION, "response": "", "num_turns": 1, "usage": usage}
+    if s.is_error(script):
+        emit({"event": "result",
+              "result": {**result, "status": "ERROR", "error": s.error_message(script)}})
+        return 1
+    text = s.final_text(script)
+    emit({"event": "step_update", "step_update": {
+        "conversation_id": CONVERSATION, "step_index": 1, "state": "DONE",
+        "step_type": "agent_response", "text_delta": text, "usage": usage}})
+    emit({"event": "result", "result": {**result, "status": "SUCCESS", "response": text}})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

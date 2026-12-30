@@ -129,3 +129,15 @@ def render_claude_mcp_json(servers: list[ShimMcpServer]) -> dict[str, Any]:
             entry["headers"] = headers
         mcp[s.name] = entry
     return {"mcpServers": mcp}
+
+
+def render_antigravity_mcp_json(servers: list[ShimMcpServer]) -> dict[str, Any]:
+    """Build agy's ``{"mcpServers": {...}}`` config (secrets inlined into ``headers``)."""
+    mcp: dict[str, Any] = {}
+    for s in servers:
+        entry: dict[str, Any] = {"serverUrl": s.url}
+        headers = _opencode_headers(s)
+        if headers:
+            entry["headers"] = headers
+        mcp[s.name] = entry
+    return {"mcpServers": mcp}

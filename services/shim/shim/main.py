@@ -7,6 +7,7 @@ import os
 import uvicorn
 
 import agentcore.tools  # noqa: F401 — side-effect: registers all built-in tools
+from agentcore.drivers.antigravity import AntigravityDriver
 from agentcore.drivers.api import ApiDriver
 from agentcore.drivers.base import Driver
 from agentcore.drivers.claude_code import ClaudeCodeDriver
@@ -32,11 +33,12 @@ def build_drivers() -> dict[str, Driver]:
     return {
         "vanilla": VanillaDriver(llm=AnthropicClient(base_url=base_url), router=router),
         "api": ApiDriver(llm=AnthropicClient(base_url=base_url), router=router),
-        # opencode + codex + claude-code shell out to their CLI binaries
+        # opencode, codex, claude-code and antigravity shell out to their CLI binaries
         # (no LLM client needed).
         "opencode": OpencodeDriver(),
         "codex": CodexDriver(),
         "claude-code": ClaudeCodeDriver(),
+        "antigravity": AntigravityDriver(),
     }
 
 

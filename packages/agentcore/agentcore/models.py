@@ -204,6 +204,8 @@ EventType = Literal[
     "codex_event",
     "claude_stdout",
     "claude_event",
+    "antigravity_stdout",
+    "antigravity_event",
     "progress",
     "status_change",
     "log",
