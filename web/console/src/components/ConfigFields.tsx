@@ -6,7 +6,7 @@ import { DRIVER_FLAG_KEYS, DriverFlagSwitch, flagSupported } from "./DriverFlagF
 import { ModelPicker } from "./ModelPicker";
 import { SpeedField, speedFor } from "./SpeedField";
 import { useModels } from "../api/queries";
-import { AUGMENT_ONLY_DRIVERS, EFFORT_DRIVERS } from "../api/types";
+import { AUGMENT_ONLY_DRIVERS, EFFORT_DRIVERS, WARM_INSTANCE_DRIVERS, warmByDefault } from "../api/types";
 import type { ContextSpec, SystemPromptMode, Template, ToolSpec, Skill, McpServer, Effort, Speed } from "../api/types";
 
 export interface ConfigFieldsValue {
@@ -72,6 +72,7 @@ export function ConfigFields({
   const supportsSkills = !isApiDriver && (driverMeta?.capabilities?.supports_skills ?? legacySkillDriver);
   const supportsMcp = !isApiDriver && (driverMeta?.capabilities?.supports_mcp ?? legacySkillDriver);
   const models = useModels(value.driver).data?.models;
+  const warm = value.hot_spare ?? warmByDefault(value.driver);
   // Stays visible on "replace" so a leftover choice can be switched back.
   const canChoosePromptMode =
     !AUGMENT_ONLY_DRIVERS.includes(value.driver) || value.system_prompt_mode === "replace";
@@ -120,17 +121,18 @@ export function ConfigFields({
             />
           </div>
         ))}
-        {showDriverFlags && value.driver === "codex" && (
+        {showDriverFlags && WARM_INSTANCE_DRIVERS.includes(value.driver) && (
           <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 10 }}>
             <Switch
-              on={value.hot_spare ?? true}
+              on={warm}
               aria-label="Warm instance"
-              onClick={() => onPatch({ hot_spare: !(value.hot_spare ?? true) })}
+              onClick={() => onPatch({ hot_spare: !warm })}
             />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: 13, color: "var(--ink-2)" }}>Warm instance</div>
               <div style={{ fontSize: 11.5, color: "var(--muted)" }}>
-                Keep codex ready so new tasks and session replies start about a second faster
+                Keep the agent ready so new tasks and session replies start faster
+                {!warmByDefault(value.driver) && " · Uses more memory while idle"}
               </div>
             </div>
           </div>

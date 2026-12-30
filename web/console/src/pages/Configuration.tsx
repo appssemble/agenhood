@@ -9,7 +9,7 @@ import { Field, Tag, Note, Dropdown } from "../ui";
 import { Icons } from "../ui/Icon";
 import { ConfigFields } from "../components/ConfigFields";
 import { EnvVarsField } from "../components/EnvVarsField";
-import { EFFORT_DRIVERS, toolsForDriver } from "../api/types";
+import { EFFORT_DRIVERS, toolsForDriver, warmByDefault } from "../api/types";
 import { DRIVER_FLAG_KEYS, flagSupported } from "../components/DriverFlagField";
 import type { AgentConfig, EnvVar, Template, ToolSpec } from "../api/types";
 
@@ -74,7 +74,7 @@ export default function Configuration() {
     if (orig.model !== draft.model) n++;
     if ((orig.effort ?? null) !== (draft.effort ?? null)) n++;
     for (const flag of DRIVER_FLAG_KEYS) if ((orig[flag] ?? false) !== (draft[flag] ?? false)) n++;
-    if ((orig.hot_spare ?? true) !== (draft.hot_spare ?? true)) n++;
+    if ((orig.hot_spare ?? warmByDefault(orig.driver)) !== (draft.hot_spare ?? warmByDefault(draft.driver))) n++;
     if ((orig.speed ?? null) !== (draft.speed ?? null)) n++;
     if (orig.system_prompt !== draft.system_prompt) n++;
     if (orig.system_prompt_mode !== draft.system_prompt_mode) n++;
@@ -158,6 +158,7 @@ export default function Configuration() {
                     tools: toolsForDriver(builtins.find((t) => t.driver === v), draft.tools),
                     ...(EFFORT_DRIVERS.includes(v) ? {} : { effort: null }),
                     ...Object.fromEntries(DRIVER_FLAG_KEYS.filter((f) => !flagSupported(f, v)).map((f) => [f, false])),
+                    hot_spare: warmByDefault(v),
                     speed: null,
                   })}
                   options={limits.allowed_drivers.map((d) => ({ value: d, label: d }))}

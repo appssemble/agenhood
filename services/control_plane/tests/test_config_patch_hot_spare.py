@@ -1,9 +1,12 @@
-"""ConfigPatch.hot_spare round-trips into AgentConfig and defaults to on."""
+"""ConfigPatch.hot_spare round-trips into AgentConfig and defaults per driver."""
+import pytest
+
 from control_plane.schemas import ConfigPatch
 
 
-def test_patch_hot_spare_defaults_to_on():
-    assert ConfigPatch(driver="codex", model="gpt-5.4").to_agent_config().hot_spare is True
+@pytest.mark.parametrize(("driver", "expected"), [("codex", True), ("claude-code", False)])
+def test_patch_without_hot_spare_uses_the_drivers_default(driver, expected):
+    assert ConfigPatch(driver=driver, model="m").to_agent_config().hot_spare is expected
 
 
 def test_patch_hot_spare_off_flows_into_agent_config():

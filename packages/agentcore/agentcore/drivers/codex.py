@@ -52,7 +52,6 @@ attempt logs ``codex_spare`` with the outcome.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import os
 import time
@@ -77,13 +76,14 @@ from agentcore.drivers.codex_appserver import (
     start_app_server,
 )
 from agentcore.drivers.codex_events import ExecEventTranslator
-from agentcore.drivers.codex_spare import KeptSessions, SparePool, SpareRecipe, fingerprint
+from agentcore.drivers.codex_spare import CodexSparePool, SpareRecipe
 from agentcore.drivers.mcp_config import (
     codex_mcp_env,
     render_codex_mcp_toml,
 )
 from agentcore.drivers.session_state import read_session_state, write_session_state
 from agentcore.drivers.skills_md import write_skills
+from agentcore.drivers.warm_pool import KeptSessions, files_stamp, fingerprint
 from agentcore.models import (
     AgentConfig,
     ResolvedLimits,
@@ -145,17 +145,6 @@ def write_codex_config(workspace: str, servers: list[ShimMcpServer]) -> str | No
 WORKSPACE_INSTRUCTION_FILES: tuple[str, ...] = (
     "AGENTS.md", "AGENTS.override.md", ".codex/config.toml",
 )
-
-
-def workspace_instructions_stamp(workspace: str) -> dict[str, str | None]:
-    """Content hash of each project file codex reads at ``thread/start``, None if missing."""
-    stamp: dict[str, str | None] = {}
-    for name in WORKSPACE_INSTRUCTION_FILES:
-        try:
-            stamp[name] = hashlib.sha256((Path(workspace) / name).read_bytes()).hexdigest()
-        except OSError:
-            stamp[name] = None
-    return stamp
 
 
 def skills_dir(workspace: str) -> str:
@@ -580,7 +569,7 @@ class CodexDriver:
     )
 
     def __init__(self) -> None:
-        self._spares = SparePool(_start_app_server)
+        self._spares = CodexSparePool(_start_app_server)
         self._sessions = KeptSessions()
 
     def set_capacity_check(self, check: Callable[[], bool]) -> None:
@@ -808,7 +797,7 @@ class CodexDriver:
                 cmd, workspace, child_env, start_params, credential_kind, credential,
                 credential_meta or {}, [s.model_dump() for s in skills or []],
                 [m.model_dump() for m in mcp_servers or []],
-                workspace_instructions_stamp(workspace),
+                files_stamp(workspace, WORKSPACE_INSTRUCTION_FILES),
             ),
         )
         self._spares.remember(recipe if config.hot_spare else None)

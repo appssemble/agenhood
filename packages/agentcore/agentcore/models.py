@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 # ---- Task (the public work object — spec §6) -------------------------------
 OutputType = Literal["text", "files", "structured"]
@@ -82,12 +82,13 @@ class AgentConfig(BaseModel):
     # events (codex: model_reasoning_summary=auto).
     reasoning_summary: bool = False
     # Ask the agent to narrate each step in the user's language; each update
-    # is emitted as a `progress` event (codex only).
+    # is emitted as a `progress` event (codex, claude-code, antigravity).
     progress_updates: bool = False
-    # Keep one warm codex instance ready for the next task while the container
+    # Keep one warm instance of the CLI ready for the next task while the container
     # has a free task slot, and keep a session's instance open for a few minutes
-    # after its turn for the session's next turn (codex only; other drivers ignore it).
-    hot_spare: bool = True
+    # after its turn for the session's next turn (codex, claude-code, antigravity).
+    # On by default only for codex.
+    hot_spare: bool = False
     # Faster, pricier serving tier the driver CLI asks for (codex: service tier,
     # claude-code: fast mode). None ⇒ standard speed. The provider may still
     # serve standard speed.
@@ -98,6 +99,13 @@ class AgentConfig(BaseModel):
     max_iterations: int | None = None
     max_tokens: int | None = None
     timeout_seconds: int | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _default_hot_spare(cls, data: Any) -> Any:
+        if isinstance(data, dict) and data.get("hot_spare") is None:
+            return {**data, "hot_spare": data.get("driver") == "codex"}
+        return data
 
 
 # ---- Git auto-push (workspace git rollback spec) ----------------------------

@@ -34,6 +34,8 @@ from agentcore.drivers.mcp_config import render_claude_mcp_json
 from agentcore.drivers.progress import with_step_instructions
 from agentcore.drivers.session_state import read_session_state, write_session_state
 from agentcore.drivers.skills_md import write_skills
+from agentcore.drivers.warm_cli import CliProcess, CliRecipe, WarmCliDriver
+from agentcore.drivers.warm_pool import files_stamp, fingerprint
 from agentcore.models import (
     AgentConfig,
     ResolvedLimits,
@@ -87,8 +89,10 @@ def build_command(
     json_schema: str | None = None,
     fast: bool = False,
     progress_updates: bool = False,
+    stream_input: bool = False,
 ) -> list[str]:
-    """Build the ``claude -p`` invocation (prompt is fed on stdin)."""
+    """Build the ``claude -p`` invocation. The prompt is fed on stdin: as plain text, or
+    with ``stream_input`` as one ``prompt_line`` per turn."""
     cmd = [
         "claude",
         "-p",
@@ -99,6 +103,8 @@ def build_command(
         FAST_OPUS_MODEL if fast and model == "opus" else model,
         "--dangerously-skip-permissions",
     ]
+    if stream_input:
+        cmd += ["--input-format", "stream-json"]
     if progress_updates:
         if not system_prompt:
             system_prompt_mode = "augment"
@@ -125,6 +131,11 @@ def build_command(
     if mcp_config:
         cmd += ["--strict-mcp-config", "--mcp-config", mcp_config]
     return cmd
+
+
+def prompt_line(prompt: str) -> bytes:
+    message = {"type": "user", "message": {"role": "user", "content": prompt}}
+    return (json.dumps(message) + "\n").encode()
 
 
 def build_env(
@@ -264,7 +275,13 @@ _CLAUDE_PROMPT = (
 )
 
 
-class ClaudeCodeDriver:
+# Project files claude reads when a conversation starts.
+WORKSPACE_INSTRUCTION_FILES = (
+    "CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md", ".claude/settings.json",
+)
+
+
+class ClaudeCodeDriver(WarmCliDriver):
     """Driver that shells out to the ``claude`` binary in ``-p`` mode (spec §3)."""
 
     name = "claude-code"
@@ -329,6 +346,7 @@ class ClaudeCodeDriver:
                 cancel=cancel, credential_kind=credential_kind, credential_meta=credential_meta,
                 workspace=workspace, skills=skills, mcp_servers=mcp_servers,
                 resume_session_id=resume_session_id, latest_session_id=latest_session_id,
+                session_id=session_id,
                 env=env, prompt=task.prompt, structured=False, emit_running=True,
             )
         else:
@@ -345,6 +363,7 @@ class ClaudeCodeDriver:
                     credential_kind=credential_kind, credential_meta=credential_meta,
                     workspace=workspace, skills=skills, mcp_servers=mcp_servers,
                     resume_session_id=resume_id, latest_session_id=latest_session_id,
+                    session_id=session_id,
                     env=env, prompt=prompt, structured=True, emit_running=emit_running,
                 )
 
@@ -376,6 +395,7 @@ class ClaudeCodeDriver:
         mcp_servers: list[ShimMcpServer] | None,
         resume_session_id: str | None,
         latest_session_id: dict[str, str | None],
+        session_id: str | None,
         env: dict[str, str] | None = None,
         prompt: str,
         structured: bool = False,
@@ -437,14 +457,16 @@ class ClaudeCodeDriver:
         ):
             json_schema_arg = json.dumps(task.output.json_schema)
 
-        cmd = build_command(
-            workspace=workspace, model=model_arg(config.model), mcp_config=mcp_path,
-            resume_session_id=resume_session_id, effort=config.effort,
-            system_prompt=config.system_prompt or None,
-            system_prompt_mode=config.system_prompt_mode,
-            json_schema=json_schema_arg, fast=config.speed == "fast",
-            progress_updates=config.progress_updates,
-        )
+        def command(resume: str | None) -> list[str]:
+            return build_command(
+                workspace=workspace, model=model_arg(config.model), mcp_config=mcp_path,
+                resume_session_id=resume, effort=config.effort,
+                system_prompt=config.system_prompt or None,
+                system_prompt_mode=config.system_prompt_mode,
+                json_schema=json_schema_arg, fast=config.speed == "fast",
+                progress_updates=config.progress_updates, stream_input=config.hot_spare,
+            )
+
         child_env = build_env(
             sandbox.build_child_env(env),
             credential=credential,
@@ -452,15 +474,32 @@ class ClaudeCodeDriver:
             home=home,
         )
 
-        try:
-            proc = await sandbox.spawn_untrusted(
-                cmd,
-                cwd=workspace,
-                env=child_env,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT,
+        recipe = None
+        if config.hot_spare:
+            cmd = command(None)
+            recipe = CliRecipe(
+                cmd=cmd, cwd=workspace, env=child_env,
+                fingerprint=fingerprint(
+                    cmd, workspace, child_env,
+                    [s.model_dump() for s in skills or []],
+                    [m.model_dump() for m in mcp_servers or []],
+                    files_stamp(workspace, WORKSPACE_INSTRUCTION_FILES),
+                ),
             )
+        else:
+            self._warm_off(session_id)
+
+        try:
+            if recipe is None:
+                process = await CliProcess.start(
+                    command(resume_session_id), cwd=workspace, env=child_env
+                )
+            else:
+                process = await self._start_warm_turn(
+                    recipe, prompt_line(prompt),
+                    resume_cmd=command(resume_session_id) if resume_session_id else None,
+                    session_id=session_id, conversation_id=resume_session_id, emit=emit,
+                )
         except FileNotFoundError:
             await emit(
                 "status_change",
@@ -475,7 +514,40 @@ class ClaudeCodeDriver:
                 },
             )
             return TaskResult(success=False, reason="claude_code_unavailable")
+        except OSError as exc:
+            await emit(
+                "status_change",
+                {"from": "running", "to": "failed", "result": None,
+                 "error": {"code": "claude_code_error", "message": str(exc)}},
+            )
+            return TaskResult(success=False, reason="claude_code_error")
 
+        try:
+            return await self._drive_turn(
+                process, recipe=recipe, prompt=prompt, config=config, limits=limits,
+                structured=structured, session_id=session_id,
+                latest_session_id=latest_session_id, emit=emit, cancel=cancel,
+            )
+        finally:
+            if recipe is not None and not process.released:
+                process.abort()
+
+    async def _drive_turn(
+        self,
+        process: CliProcess,
+        *,
+        recipe: CliRecipe | None,
+        prompt: str,
+        config: AgentConfig,
+        limits: ResolvedLimits,
+        structured: bool,
+        session_id: str | None,
+        latest_session_id: dict[str, str | None],
+        emit: EmitFn,
+        cancel: asyncio.Event,
+    ) -> TaskResult:
+        proc = process.proc
+        turn_ended = False
         start = time.monotonic()
         last_text: str | None = None
         last_structured: Any = None
@@ -485,7 +557,7 @@ class ClaudeCodeDriver:
         tokens_in = 0
         tokens_out = 0
         try:
-            if proc.stdin is not None:
+            if recipe is None and proc.stdin is not None:
                 proc.stdin.write(prompt.encode("utf-8"))
                 await proc.stdin.drain()
                 proc.stdin.close()
@@ -555,11 +627,14 @@ class ClaudeCodeDriver:
                             "token_update",
                             {"tokens_in": tokens_in, "tokens_out": tokens_out},
                         )
+                    if recipe is not None and value.get("type") == "result":
+                        turn_ended = True
+                        break
                 elif kind == "stdout":
                     assert isinstance(value, str)
                     await emit("claude_stdout", {"line": value})
 
-            rc = await asyncio.wait_for(proc.wait(), timeout=10)
+            rc = 0 if turn_ended else await asyncio.wait_for(proc.wait(), timeout=10)
         except Exception as exc:  # defensive: also catches a startup BrokenPipeError
             sandbox.terminate(proc)
             await emit(
@@ -582,6 +657,11 @@ class ClaudeCodeDriver:
             ))
 
         if rc == 0 and error_msg is None:
+            if recipe is not None:
+                await self._finish_warm_turn(
+                    process, recipe, session_id=session_id,
+                    conversation_id=latest_session_id["id"], may_resume=structured,
+                )
             if structured:
                 # run()'s structured loop validates and emits the terminal event.
                 out: Any = last_structured if last_structured is not None else (last_text or "")
