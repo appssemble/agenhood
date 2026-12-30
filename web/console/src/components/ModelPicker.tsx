@@ -7,15 +7,17 @@ const GROUP_LABEL: Record<string, string> = {
   free: "Free",
   openai: "OpenAI · API key or ChatGPT subscription",
   api_key: "API key",
+  antigravity: "Antigravity subscription",
   opencode_zen: "OpenCode Zen · pay-per-token credits",
   opencode_go: "OpenCode Go · plan usage",
 };
-const GROUP_ORDER = ["free", "openai", "api_key", "opencode_go", "opencode_zen"];
+const GROUP_ORDER = ["free", "openai", "antigravity", "api_key", "opencode_go", "opencode_zen"];
 const REQUIRE_LABEL: Record<string, string> = {
   openai_api_key: "needs OpenAI key",
   anthropic_api_key: "needs Anthropic key",
   opencode_api_key: "needs OpenCode key",
   openai_subscription: "needs ChatGPT subscription",
+  antigravity_subscription: "needs Antigravity subscription",
 };
 
 // The two OpenCode providers list the same model names but bill differently
@@ -24,7 +26,7 @@ const REQUIRE_LABEL: Record<string, string> = {
 // section: most run on an API key or a ChatGPT subscription, and the few that
 // need one specifically say so in their row tag.
 function groupOf(m: ModelOption): string {
-  if (m.provider === "openai") return "openai";
+  if (m.provider === "openai" || m.provider === "antigravity") return m.provider;
   if (m.category === "api_key" && m.provider === "opencode") return "opencode_zen";
   if (m.category === "api_key" && m.provider === "opencode-go") return "opencode_go";
   return m.category;

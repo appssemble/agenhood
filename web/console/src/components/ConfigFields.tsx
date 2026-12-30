@@ -6,7 +6,7 @@ import { DRIVER_FLAG_KEYS, DriverFlagSwitch, flagSupported } from "./DriverFlagF
 import { ModelPicker } from "./ModelPicker";
 import { SpeedField, speedFor } from "./SpeedField";
 import { useModels } from "../api/queries";
-import { EFFORT_DRIVERS } from "../api/types";
+import { AUGMENT_ONLY_DRIVERS, EFFORT_DRIVERS } from "../api/types";
 import type { ContextSpec, SystemPromptMode, Template, ToolSpec, Skill, McpServer, Effort, Speed } from "../api/types";
 
 export interface ConfigFieldsValue {
@@ -72,6 +72,9 @@ export function ConfigFields({
   const supportsSkills = !isApiDriver && (driverMeta?.capabilities?.supports_skills ?? legacySkillDriver);
   const supportsMcp = !isApiDriver && (driverMeta?.capabilities?.supports_mcp ?? legacySkillDriver);
   const models = useModels(value.driver).data?.models;
+  // Stays visible on "replace" so a leftover choice can be switched back.
+  const canChoosePromptMode =
+    !AUGMENT_ONLY_DRIVERS.includes(value.driver) || value.system_prompt_mode === "replace";
 
   function toggleTool(name: string) {
     const has = value.tools.includes(name);
@@ -148,7 +151,7 @@ export function ConfigFields({
         title="System prompt"
         hint="Mode controls whether the runtime wraps this in default scaffolding."
         right={
-          <SegControl<"augment" | "replace">
+          canChoosePromptMode && <SegControl<"augment" | "replace">
             value={value.system_prompt_mode as "augment" | "replace"}
             onChange={(v) => onPatch({ system_prompt_mode: v })}
             options={[

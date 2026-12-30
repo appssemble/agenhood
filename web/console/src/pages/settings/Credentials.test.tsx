@@ -52,4 +52,42 @@ describe("Credentials", () => {
     await userEvent.click(await screen.findByRole("button", { name: /Connect ChatGPT/i }));
     expect(await screen.findByText("ABCD-1234")).toBeInTheDocument();
   });
+
+  it("hides Antigravity when the deployment can't connect it", async () => {
+    server.use(http.get("/v1/credentials", () => HttpResponse.json({ credentials: [] })));
+    server.use(http.get("/v1/credentials/providers", () => HttpResponse.json({
+      providers: [{ id: "openai", label: "OpenAI" }], subscriptions: ["anthropic", "openai"],
+    })));
+    renderWithProviders(<Credentials />);
+    await userEvent.click(await screen.findByRole("button", { name: /Add API key/i }));
+    expect(await screen.findByText("OpenAI")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Connect Antigravity/i })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["anthropic", /Connect Claude Code/i],
+    ["antigravity", /Connect Antigravity/i],
+  ])("connects %s by pasting back the code", async (provider, button) => {
+    server.use(http.get("/v1/credentials", () => HttpResponse.json({ credentials: [] })));
+    server.use(http.get("/v1/credentials/providers", () => HttpResponse.json({
+      providers: [], subscriptions: ["anthropic", "openai", "antigravity"],
+    })));
+    let body: any = null;
+    server.use(http.post(`/v1/credentials/oauth/${provider}/start`, () => HttpResponse.json(
+      { connection_id: "oac_1", authorize_url: "https://example.com/authorize" }, { status: 201 })));
+    server.use(http.post(`/v1/credentials/oauth/${provider}/complete`, async ({ request }) => {
+      body = await request.json();
+      return HttpResponse.json({ connection_id: "oac_1", status: "connected", credential_id: "cred_1", error: null });
+    }));
+    renderWithProviders(<Credentials />);
+    await userEvent.click(await screen.findByRole("button", { name: button }));
+    expect(await screen.findByRole("link", { name: /to authorize/i })).toHaveAttribute("href", "https://example.com/authorize");
+    const warning = screen.queryByText(/may suspend/i);
+    if (provider === "antigravity") expect(warning).toBeInTheDocument();
+    else expect(warning).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Authorization code"), " the-code ");
+    await userEvent.click(screen.getByRole("button", { name: /^Connect$/ }));
+    await waitFor(() => expect(body).toEqual({ connection_id: "oac_1", code: "the-code" }));
+    await waitFor(() => expect(screen.queryByLabelText("Authorization code")).not.toBeInTheDocument());
+  });
 });

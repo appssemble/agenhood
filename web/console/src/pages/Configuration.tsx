@@ -47,7 +47,7 @@ export default function Configuration() {
   const editableTools = driverMeta?.driver_template.tools_user_editable ?? true;
   const supportsContext = driverMeta?.driver_template.supports_context ?? true;
   // Only the vanilla driver runs the host-managed reason→act loop; opencode,
-  // codex, and claude-code drive their own control flow, so the iteration cap doesn't apply.
+  // codex, claude-code and antigravity drive their own control flow, so the iteration cap doesn't apply.
   const supportsMaxIterations = draft.driver === "vanilla";
   const enabledSkills = (skillsQ.data?.skills ?? []).filter((s) => s.enabled);
   const enabledMcpServers = (mcpQ.data?.mcp_servers ?? []).filter((s) => s.enabled);
