@@ -240,6 +240,18 @@ def test_build_command_fast_turns_on_fast_mode():
     assert "--settings" not in build_command(workspace="/ws", model="opus")
 
 
+@pytest.mark.parametrize("model,fast,expected", [
+    ("opus", False, "opus"),
+    ("opus", True, "claude-opus-5-5"),
+    ("fable", True, "fable"),
+])
+def test_fast_opus_uses_the_newest_opus_with_fast_mode(model, fast, expected):
+    from agentcore.drivers.claude_code import build_command
+
+    cmd = build_command(workspace="/ws", model=model, fast=fast)
+    assert cmd[cmd.index("--model") + 1] == expected
+
+
 def test_result_speed_reads_usage_speed():
     from agentcore.drivers.claude_code import result_speed
 

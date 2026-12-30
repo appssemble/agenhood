@@ -174,4 +174,13 @@ describe("ConfigFields", () => {
     expect(await screen.findByText("Skills")).toBeInTheDocument();
     expect(screen.getByText("MCP servers")).toBeInTheDocument();
   });
+
+  it.each([["opus", true], ["fable", false]])("fast mode on %s mentions Opus 5.5: %s", async (model, shown) => {
+    server.use(http.get("/v1/models", () => HttpResponse.json({ models: [
+      { id: model, provider: "anthropic", label: model, category: "api_key", drivers: ["claude-code"], available: true, requires: [], speeds: ["fast"] },
+    ] })));
+    renderWithProviders(<ConfigFields value={{ ...baseValue, driver: "claude-code", model }} driverMeta={opencodeMeta} enabledSkills={[]} enabledMcpServers={[]} onPatch={vi.fn()} showDriverFlags />);
+    expect(await screen.findByRole("switch", { name: "Fast" })).toBeInTheDocument();
+    expect(screen.queryByText(/Runs Opus 5\.5/) !== null).toBe(shown);
+  });
 });

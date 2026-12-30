@@ -69,6 +69,11 @@ def mcp_config_path(workspace: str) -> str:
     return str(Path(claude_home(workspace)) / ".claude" / "mcp.json")
 
 
+# The newest Opus with fast mode. On anything newer, `claude` ignores fastMode
+# without a warning.
+FAST_OPUS_MODEL = "claude-opus-5-5"
+
+
 def build_command(
     *,
     workspace: str,
@@ -89,7 +94,7 @@ def build_command(
         "stream-json",
         "--verbose",
         "--model",
-        model,
+        FAST_OPUS_MODEL if fast and model == "opus" else model,
         "--dangerously-skip-permissions",
     ]
     if system_prompt:

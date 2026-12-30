@@ -74,7 +74,7 @@ RUN npm install -g opencode-ai@${OPENCODE_VERSION} \
 # the prebuilt musl release binary rather than the npm package so codex needs no
 # Node runtime at all (the binary is self-contained). Verified: the tarball
 # contains a single file `codex-<target>` which we rename to `codex`.
-ARG CODEX_VERSION=0.174.0
+ARG CODEX_VERSION=0.180.0
 RUN set -eux; \
     arch="$(dpkg --print-architecture)"; \
     case "$arch" in \
@@ -121,7 +121,7 @@ RUN set -eux; \
 
 # --- claude-code: Anthropic's official CLI; the claude-code driver shells out to it ---
 # Best-effort like opencode/codex: a download failure must not break the build.
-ARG CLAUDE_CODE_VERSION=2.1.336
+ARG CLAUDE_CODE_VERSION=2.1.358
 RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} \
     && claude --version \
     || echo "WARNING: @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} install failed (best-effort, driver handles at runtime)"

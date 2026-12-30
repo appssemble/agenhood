@@ -16,6 +16,9 @@ const SPEEDS: { speed: Speed; label: string; description: string }[] = [
   },
 ];
 
+// `opus` follows the newest Opus, which has no fast mode, so the driver swaps the model.
+const FAST_OPUS_NOTE = "Runs Opus 5.5, the newest Opus with fast mode. ";
+
 // The speed to keep after switching to `model`: unchanged while the model list
 // is loading, cleared when the new model doesn't offer it.
 export function speedFor(models: ModelOption[] | undefined, model: string, speed: Speed | null): Speed | null {
@@ -46,7 +49,10 @@ export function SpeedField({
           />
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 13, color: "var(--ink-2)" }}>{label}</div>
-            <div style={{ fontSize: 11.5, color: "var(--muted)" }}>{description}</div>
+            <div style={{ fontSize: 11.5, color: "var(--muted)" }}>
+              {speed === "fast" && driver === "claude-code" && model === "opus" && FAST_OPUS_NOTE}
+              {description}
+            </div>
           </div>
         </div>
       ))}
