@@ -3,13 +3,9 @@ import asyncio
 import pytest
 
 from agentcore.drivers.codex_appserver import AppServerError
-from agentcore.drivers.codex_spare import (
-    MAX_BUILD_FAILURES,
-    KeptSessions,
-    SparePool,
-    SpareRecipe,
-    fingerprint,
-)
+from agentcore.drivers.codex_spare import CodexSparePool as SparePool
+from agentcore.drivers.codex_spare import SpareRecipe
+from agentcore.drivers.warm_pool import MAX_BUILD_FAILURES, KeptSessions, fingerprint
 
 pytestmark = pytest.mark.unit
 

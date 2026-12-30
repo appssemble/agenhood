@@ -246,6 +246,29 @@ describe("Configuration editor (driver-aware)", () => {
     expect(patched.hot_spare).toBe(false);
   });
 
+  it.each(["claude-code", "antigravity"])("turns the warm instance on for a %s container", async (driver) => {
+    setup({ driver, hot_spare: false });
+    let patched: any = null;
+    server.use(http.patch("/v1/containers/con_1/config", async ({ request }) => { patched = await request.json(); return HttpResponse.json({ config: patched, assembled_prompt: "x" }); }));
+    renderWithProviders(<AuthProvider><Configuration /></AuthProvider>);
+    await userEvent.click(await screen.findByRole("switch", { name: "Warm instance" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched.hot_spare).toBe(true);
+  });
+
+  it("goes back to the driver's own warm instance default when the driver changes", async () => {
+    setup({ driver: "codex", tools: ["web_search"], hot_spare: true });
+    let patched: any = null;
+    server.use(http.patch("/v1/containers/con_1/config", async ({ request }) => { patched = await request.json(); return HttpResponse.json({ config: patched, assembled_prompt: "x" }); }));
+    renderWithProviders(<AuthProvider><Configuration /></AuthProvider>);
+    await userEvent.click(await screen.findByLabelText("Driver"));
+    await userEvent.click(screen.getByRole("option", { name: "vanilla" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+    await waitFor(() => expect(patched).not.toBeNull());
+    expect(patched.hot_spare).toBe(false);
+  });
+
   it("turns ultrafast on for a codex model that offers it", async () => {
     setup({ driver: "codex", tools: ["web_search"], model: "gpt-6.2-sol" });
     let patched: any = null;

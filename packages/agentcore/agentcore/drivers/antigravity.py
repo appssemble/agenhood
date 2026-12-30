@@ -30,6 +30,8 @@ from agentcore.drivers.mcp_config import render_antigravity_mcp_json
 from agentcore.drivers.progress import with_step_instructions
 from agentcore.drivers.session_state import read_session_state, write_session_state
 from agentcore.drivers.skills_md import write_skills
+from agentcore.drivers.warm_cli import CliProcess, CliRecipe, WarmCliDriver
+from agentcore.drivers.warm_pool import files_stamp, fingerprint
 from agentcore.models import (
     AgentConfig,
     ResolvedLimits,
@@ -221,7 +223,11 @@ _ANTIGRAVITY_PROMPT = (
 )
 
 
-class AntigravityDriver:
+# Project files agy reads when a conversation starts.
+WORKSPACE_INSTRUCTION_FILES = ("GEMINI.md", "AGENTS.md")
+
+
+class AntigravityDriver(WarmCliDriver):
     """Driver that shells out to the ``agy`` binary."""
 
     name = "antigravity"
@@ -285,10 +291,29 @@ class AntigravityDriver:
             native_schema = (
                 json.dumps(schema) if schema and native_subset_compatible(schema) else None
             )
+            child_env = build_env(sandbox.build_child_env(env), home=home)
+
+            def command(resume: str | None) -> list[str]:
+                return build_command(model=model_arg(config.model), conversation_id=resume,
+                                     json_schema=native_schema)
+
+            recipe = None
+            if config.hot_spare:
+                recipe = CliRecipe(
+                    cmd=command(None), cwd=workspace, env=child_env,
+                    fingerprint=fingerprint(
+                        command(None), workspace, child_env, credential, credential_meta or {},
+                        config.system_prompt, config.progress_updates,
+                        [s.model_dump() for s in skills or []],
+                        [m.model_dump() for m in mcp_servers or []],
+                        files_stamp(workspace, WORKSPACE_INSTRUCTION_FILES),
+                    ),
+                )
+            else:
+                self._warm_off(session_id)
             return await self._run_agy(
-                cmd=build_command(model=model_arg(config.model), conversation_id=resume_id,
-                                  json_schema=native_schema),
-                env=build_env(sandbox.build_child_env(env), home=home),
+                recipe=recipe, cmd=command(resume_id), env=child_env,
+                session_id=session_id, resume_id=resume_id,
                 workspace=workspace, prompt=prompt, timeout_seconds=timeout_seconds,
                 structured=schema is not None, latest_id=latest_id, emit=emit, cancel=cancel,
                 narration=StepNarration() if config.progress_updates else None,
@@ -355,8 +380,11 @@ class AntigravityDriver:
     async def _run_agy(
         self,
         *,
+        recipe: CliRecipe | None,
         cmd: list[str],
         env: dict[str, str],
+        session_id: str | None,
+        resume_id: str | None,
         workspace: str,
         prompt: str,
         timeout_seconds: int,
@@ -367,24 +395,52 @@ class AntigravityDriver:
         narration: StepNarration | None = None,
     ) -> TaskResult:
         try:
-            proc = await sandbox.spawn_untrusted(
-                cmd, cwd=workspace, env=env,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT,
-            )
+            if recipe is None:
+                process = await CliProcess.start(cmd, cwd=workspace, env=env)
+            else:
+                process = await self._start_warm_turn(
+                    recipe, prompt_line(prompt), resume_cmd=cmd if resume_id else None,
+                    session_id=session_id, conversation_id=resume_id, emit=emit,
+                )
         except FileNotFoundError:
             return await _fail(emit, "antigravity_unavailable", "agy binary not found",
                                reason="antigravity_unavailable")
+        except OSError as exc:
+            return await _fail(emit, "antigravity_error", str(exc), reason="antigravity_error")
 
+        try:
+            return await self._drive_turn(
+                process, recipe=recipe, prompt=prompt, timeout_seconds=timeout_seconds,
+                structured=structured, session_id=session_id, latest_id=latest_id,
+                emit=emit, cancel=cancel, narration=narration,
+            )
+        finally:
+            if recipe is not None and not process.released:
+                process.abort()
+
+    async def _drive_turn(
+        self,
+        process: CliProcess,
+        *,
+        recipe: CliRecipe | None,
+        prompt: str,
+        timeout_seconds: int,
+        structured: bool,
+        session_id: str | None,
+        latest_id: dict[str, str | None],
+        emit: EmitFn,
+        cancel: asyncio.Event,
+        narration: StepNarration | None,
+    ) -> TaskResult:
+        proc = process.proc
         start = time.monotonic()
         result: dict[str, Any] | None = None
         tokens_in = tokens_out = 0
         try:
             assert proc.stdin is not None and proc.stdout is not None
-            proc.stdin.write(prompt_line(prompt))
-            await proc.stdin.drain()
-            proc.stdin.close()
+            if recipe is None:
+                await process.send(prompt_line(prompt))
+                proc.stdin.close()
 
             while True:
                 if cancel.is_set():
@@ -430,8 +486,11 @@ class AntigravityDriver:
                     tokens_out += usage[1]
                     await emit("token_update", {"tokens_in": tokens_in, "tokens_out": tokens_out})
                 result = _section(value, "result") or result
+                if recipe is not None and result is not None:
+                    break
 
-            rc = await asyncio.wait_for(proc.wait(), timeout=10)
+            turn_ended = recipe is not None and result is not None
+            rc = 0 if turn_ended else await asyncio.wait_for(proc.wait(), timeout=10)
         except Exception as exc:  # defensive: also catches a startup BrokenPipeError
             sandbox.terminate(proc)
             return await _fail(emit, "antigravity_error", str(exc), reason="antigravity_error")
@@ -443,6 +502,12 @@ class AntigravityDriver:
             return await _fail(emit, "antigravity_nonzero_exit", f"agy exited {rc}")
         if result is None:
             return await _fail(emit, "antigravity_error", "agy ended without a result")
+
+        if recipe is not None:
+            await self._finish_warm_turn(
+                process, recipe, session_id=session_id,
+                conversation_id=latest_id["id"], may_resume=structured,
+            )
 
         output: Any = (narration.answer if narration else "") or result.get("response") or ""
         if structured:

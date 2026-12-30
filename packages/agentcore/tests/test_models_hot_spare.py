@@ -1,15 +1,19 @@
-"""AgentConfig.hot_spare: on by default, old snapshots still parse."""
+"""AgentConfig.hot_spare: codex is warm by default, other drivers opt in."""
+import pytest
+
 from agentcore.models import AgentConfig
 
 
-def test_hot_spare_defaults_to_on():
-    assert AgentConfig(driver="codex", model="gpt-5.6-sol").hot_spare is True
+@pytest.mark.parametrize(("driver", "expected"), [
+    ("codex", True), ("claude-code", False), ("antigravity", False),
+])
+@pytest.mark.parametrize("given", [{}, {"hot_spare": None}])
+def test_hot_spare_default_depends_on_the_driver(driver, expected, given):
+    cfg = AgentConfig(driver=driver, model="m", **given)
+    assert cfg.model_dump()["hot_spare"] is expected
 
 
-def test_old_config_snapshot_without_hot_spare_parses():
-    cfg = AgentConfig(**{"driver": "codex", "model": "gpt-5.6-sol"})
-    assert cfg.model_dump()["hot_spare"] is True
-
-
-def test_hot_spare_can_be_turned_off():
-    assert AgentConfig(driver="codex", model="m", hot_spare=False).hot_spare is False
+@pytest.mark.parametrize("driver", ["codex", "claude-code"])
+@pytest.mark.parametrize("value", [True, False])
+def test_an_explicit_choice_wins(driver, value):
+    assert AgentConfig(driver=driver, model="m", hot_spare=value).hot_spare is value

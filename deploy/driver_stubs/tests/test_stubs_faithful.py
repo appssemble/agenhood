@@ -239,3 +239,31 @@ def test_agy_error_result(tmp_path):
     proc, events = _run_agy_stub(script, str(tmp_path))
     assert proc.returncode != 0
     assert ag.result_error(events[-1]["result"]) == "bad"
+
+
+def _two_scripts():
+    return [{"turns": [{"done": {"success": True, "output": text}}]} for text in ("one", "two")]
+
+
+def test_claude_stream_input_answers_every_prompt_in_one_conversation(tmp_path):
+    proc = subprocess.run(
+        [os.path.join(STUBS, "claude"), "-p", "--input-format", "stream-json"],
+        input=b"".join(cc.prompt_line(_script(s)) for s in _two_scripts()),
+        capture_output=True, cwd=str(tmp_path),
+    )
+    events = [json.loads(ln) for ln in proc.stdout.splitlines()]
+    assert proc.returncode == 0, proc.stderr
+    assert [cc.result_text(e) for e in events] == ["one", "two"]
+    assert len({e["session_id"] for e in events}) == 1
+
+
+def test_agy_answers_every_prompt_in_one_conversation(tmp_path):
+    proc = subprocess.run(
+        [os.path.join(STUBS, "agy")],
+        input=b"".join(ag.prompt_line(_script(s)) for s in _two_scripts()),
+        capture_output=True, cwd=str(tmp_path),
+    )
+    events = [json.loads(ln) for ln in proc.stdout.splitlines()]
+    assert proc.returncode == 0, proc.stderr
+    assert [e["result"]["response"] for e in events if e["event"] == "result"] == ["one", "two"]
+    assert [e["event"] for e in events].count("init") == 1
