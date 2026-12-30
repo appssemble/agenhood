@@ -206,9 +206,9 @@ class ConfigPatch(BaseModel):
             "Keep one instance of the CLI warm and ready for the next task while the "
             "container has a free task slot, and keep a session's instance open "
             "for a few minutes after its turn so the session's next turn starts "
-            "faster. An idle claude-code or antigravity instance holds 150 to 220 MB "
-            "of the container's memory. Used by codex (on by default), claude-code "
-            "and antigravity (off by default)."
+            "faster. Each idle instance holds about 150 MB (claude-code) or 300 MB "
+            "(antigravity) of the container's memory. Used by codex (on by default), "
+            "claude-code and antigravity (off by default)."
         ),
     )
     speed: Speed | None = Field(

@@ -16,7 +16,7 @@ from agentcore.drivers.base import EmitFn
 from agentcore.drivers.cli_stream import log_payload
 from agentcore.drivers.warm_pool import KeptSessions, Spare, SparePool
 
-# An idle process of these CLIs holds 150 to 220 MB.
+# An idle process holds about 150 MB (claude-code) or 300 MB (antigravity).
 MAX_KEPT_SESSIONS = 2
 _IDLE_OUTPUT_CHECK_SECONDS = 0.01
 _EXIT_TIMEOUT_SECONDS = 10
