@@ -126,6 +126,28 @@ RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} \
     && claude --version \
     || echo "WARNING: @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} install failed (best-effort, driver handles at runtime)"
 
+# --- antigravity: Google's agy CLI; the antigravity driver shells out to it ---
+# Best-effort like the others. The checksums pin the release: a mismatch leaves
+# agy out. It needs glibc, so this image cannot move to a musl base.
+ARG AGY_VERSION=1.6.6
+ARG AGY_SHA512_AMD64=c094bc26f28e5fe1808ad9dc68362cb1e3d3baa02ddbc7431da85aee76a240887556cb34f412810cc953851b32e5cb9667013795d574b1bcfbb637c89f49c96a
+ARG AGY_SHA512_ARM64=cadbc20a94043e7fd7d0c5441bdb98f8545171e8f9aa4f6cd68656278e12d6a9b1853928e26e334133bd6f0ecf25aaa74622f2f76960ee92f308c342e648e900
+RUN set -eux; \
+    arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+      amd64) target="x64"; sha="$AGY_SHA512_AMD64" ;; \
+      arm64) target="arm64"; sha="$AGY_SHA512_ARM64" ;; \
+      *) echo "WARNING: unsupported arch $arch for agy; skipping" && exit 0 ;; \
+    esac; \
+    url="https://github.com/google-antigravity/antigravity-cli/releases/download/${AGY_VERSION}/agy_cli_linux_${target}.tar.gz"; \
+    ( curl -fsSL "$url" -o /tmp/agy.tar.gz \
+      && echo "$sha  /tmp/agy.tar.gz" | sha512sum -c - \
+      && tar -xzf /tmp/agy.tar.gz -C /tmp antigravity \
+      && install -m 0755 /tmp/antigravity /usr/local/bin/agy \
+      && agy --version ) \
+    || echo "WARNING: agy ${AGY_VERSION} install failed (best-effort, driver handles at runtime)"; \
+    rm -rf /tmp/agy.tar.gz /tmp/antigravity /root/.gemini
+
 # --- Node fetch proxy shim: make built-in fetch honor HTTP(S)_PROXY/NO_PROXY ---
 # Node's bundled undici ignores proxy env vars (unlike curl/git/python), so
 # workspace *.mjs scripts that use fetch() can't reach the egress proxy and fail

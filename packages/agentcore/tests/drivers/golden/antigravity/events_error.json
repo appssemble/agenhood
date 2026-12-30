@@ -1,0 +1,47 @@
+[
+  [
+    "status_change",
+    {
+      "error": null,
+      "from": "pending",
+      "result": null,
+      "to": "running"
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "result",
+        "result": {
+          "conversation_id": "",
+          "duration_seconds": 0.80692475,
+          "error": "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential. See https://developers.google.com/identity/sign-in/web/devconsole-project.",
+          "finished_reason": "error",
+          "num_turns": 0,
+          "response": "",
+          "status": "ERROR",
+          "usage": {
+            "cache_read_tokens": 0,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "thinking_tokens": 0,
+            "total_tokens": 0
+          }
+        }
+      }
+    }
+  ],
+  [
+    "status_change",
+    {
+      "error": {
+        "code": "antigravity_auth_failed",
+        "message": "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential. See https://developers.google.com/identity/sign-in/web/devconsole-project."
+      },
+      "from": "running",
+      "result": null,
+      "to": "failed"
+    }
+  ]
+]

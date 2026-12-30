@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import control_plane.tables as t
 from control_plane.anthropic_oauth import refresh_access_token as _anthropic_refresh
+from control_plane.antigravity_oauth import refresh_access_token as _antigravity_refresh
 from control_plane.audit import audit
 from control_plane.auth.crypto import decrypt_secret, encrypt_secret
 from control_plane.config import Settings
@@ -194,6 +195,7 @@ async def ensure_fresh_oauth(
     settings: Settings,
     master_key: bytes,
     now: datetime,
+    min_lifetime: timedelta = timedelta(0),
 ) -> dict[str, Any]:
     """Return a non-stale access token, refreshing + persisting under a row lock.
 
@@ -201,11 +203,14 @@ async def ensure_fresh_oauth(
     OAuthReauthRequired on a permanent refresh failure (and marks the credential
     status=reauth_required). The refresh_token is returned because opencode's
     Codex loader requires it in auth.json to register the credential (Approach B).
+
+    ``min_lifetime`` refreshes a token that is still valid but has less time left
+    than the caller needs.
     """
     data = decrypt_oauth_row(cred_row, master_key)
     expires_at: datetime = cred_row["token_expires_at"]
-    grace = timedelta(seconds=settings.oauth_subscription_grace_seconds)
-    if expires_at is not None and expires_at > now + grace:
+    needed = max(timedelta(seconds=settings.oauth_subscription_grace_seconds), min_lifetime)
+    if expires_at is not None and expires_at > now + needed:
         return {
             "access_token": data["access_token"],
             "refresh_token": data["refresh_token"],
@@ -225,7 +230,7 @@ async def ensure_fresh_oauth(
     assert locked is not None, "credential row disappeared between read and lock"
     locked_data = decrypt_oauth_row(dict(locked), master_key)
     locked_expires: datetime = locked["token_expires_at"]
-    if locked_expires is not None and locked_expires > now + grace:
+    if locked_expires is not None and locked_expires > now + needed:
         # Another worker already refreshed while we waited for the lock.
         return {
             "access_token": locked_data["access_token"],
@@ -291,7 +296,14 @@ async def _refresh_with_retry(
     """Refresh with a small retry budget on transient (non-DeviceFlowError) errors."""
     import asyncio as _asyncio
 
-    refresh_fn = _anthropic_refresh if provider == "anthropic" else refresh_access_token
+    refresh_fns = {
+        "openai": refresh_access_token,
+        "anthropic": _anthropic_refresh,
+        "antigravity": _antigravity_refresh,
+    }
+    if provider not in refresh_fns:
+        raise ValueError(f"no token refresh for provider {provider!r}")
+    refresh_fn = refresh_fns[provider]
     last: Exception | None = None
     for attempt in range(3):
         try:

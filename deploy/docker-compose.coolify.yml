@@ -61,6 +61,13 @@ services:
       DATABASE_URL: ${DATABASE_URL:?}
       # Base64 of 32 random bytes. Never change it once credentials are stored.
       CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:-${SERVICE_REALBASE64_32_CREDENTIALKEY}}
+      # Antigravity subscription sign-in; off until the client secret is set.
+      ANTIGRAVITY_OAUTH_CLIENT_ID: ${ANTIGRAVITY_OAUTH_CLIENT_ID:-}
+      ANTIGRAVITY_OAUTH_CLIENT_SECRET: ${ANTIGRAVITY_OAUTH_CLIENT_SECRET:-}
+      ANTIGRAVITY_OAUTH_AUTHORIZE_URL: ${ANTIGRAVITY_OAUTH_AUTHORIZE_URL:-}
+      ANTIGRAVITY_OAUTH_TOKEN_URL: ${ANTIGRAVITY_OAUTH_TOKEN_URL:-}
+      ANTIGRAVITY_OAUTH_REDIRECT_URI: ${ANTIGRAVITY_OAUTH_REDIRECT_URI:-}
+      ANTIGRAVITY_OAUTH_SCOPES: ${ANTIGRAVITY_OAUTH_SCOPES:-}
       # First admin login, created once on an empty database. The password must be
       # changed at first login; read the generated one from SERVICE_PASSWORD_ADMIN.
       SEED_STAFF_EMAIL: ${SEED_STAFF_EMAIL:-}

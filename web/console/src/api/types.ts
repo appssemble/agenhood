@@ -14,7 +14,9 @@ export const EFFORT_DRIVERS: string[] = ["opencode", "claude-code", "codex"];
 // Drivers that can emit reasoning summaries (mirror of the backend gate).
 export const REASONING_SUMMARY_DRIVERS: string[] = ["codex"];
 // Drivers that can narrate progress as `progress` events (mirror of the backend gate).
-export const PROGRESS_UPDATES_DRIVERS: string[] = ["codex", "claude-code"];
+export const PROGRESS_UPDATES_DRIVERS: string[] = ["codex", "claude-code", "antigravity"];
+// Drivers whose CLI can only add to its own system prompt (mirror of the backend gate).
+export const AUGMENT_ONLY_DRIVERS: string[] = ["antigravity"];
 export type Speed = "fast" | "ultrafast";
 // Drivers whose CLI can ask for a faster serving tier (mirror of the backend gate).
 export const SPEED_DRIVERS: string[] = ["codex", "claude-code"];
@@ -50,7 +52,8 @@ export interface TaskResult { success: boolean; output?: unknown; reason?: strin
 export type EventType =
   | "task_started" | "iteration_started" | "assistant_message" | "tool_call"
   | "tool_result" | "token_update" | "file_changed" | "git" | "opencode_stdout"
-  | "opencode_event" | "codex_stdout" | "codex_event" | "claude_stdout" | "claude_event" | "progress"
+  | "opencode_event" | "codex_stdout" | "codex_event" | "claude_stdout" | "claude_event"
+  | "antigravity_stdout" | "antigravity_event" | "progress"
   | "status_change" | "log";
 export interface Event { seq: number; type: EventType; ts: string; payload: Record<string, unknown>; }
 
@@ -204,12 +207,15 @@ export interface OAuthConnectionStatus {
   credential_id: string | null;
 }
 
-export interface AnthropicOAuthStart {
+// Connections finished by pasting back a code from the provider.
+export type PasteCodeProvider = "anthropic" | "antigravity";
+
+export interface PasteCodeOAuthStart {
   connection_id: string;
   authorize_url: string;
 }
 
-export interface AnthropicOAuthComplete {
+export interface PasteCodeOAuthComplete {
   connection_id: string;
   status: "connected" | "failed";
   credential_id: string | null;

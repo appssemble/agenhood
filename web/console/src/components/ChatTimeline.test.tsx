@@ -139,6 +139,25 @@ describe("buildItems — core event types", () => {
     expect(items[2]).toMatchObject({ kind: "stdout", line: "line from claude" });
   });
 
+  it("antigravity steps → one item per tool and per reply", () => {
+    const step = (seq: number, fields: Record<string, unknown>) =>
+      evt(seq, "antigravity_event", { raw: { event: "step_update", step_update: { conversation_id: "c", ...fields } } });
+    const tool = { step_index: 2, step_type: "tool", tool_name: "run_command" };
+    const items = buildItems([
+      evt(1, "antigravity_event", { raw: { event: "init", conversation_id: "c", init: {} } }),
+      step(2, { ...tool, state: "ACTIVE", tool_info: { parameters: { CommandLine: "echo hi" } } }),
+      step(3, { ...tool, state: "DONE", duration_seconds: 0.5, tool_info: { parameters: { CommandLine: "echo hi" }, output: "hi" } }),
+      step(4, { step_index: 3, state: "ACTIVE", step_type: "agent_response", text_delta: "all " }),
+      step(5, { step_index: 3, state: "DONE", step_type: "agent_response", text_delta: "done" }),
+      evt(6, "antigravity_event", { raw: { event: "result", result: { status: "SUCCESS", response: "all done" } } }),
+      evt(7, "antigravity_stdout", { line: "a warning" }),
+    ]);
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatchObject({ kind: "tool", name: "run_command", ok: true, durationMs: 500, output: "hi" });
+    expect(items[1]).toMatchObject({ kind: "message", text: "all done" });
+    expect(items[2]).toMatchObject({ kind: "stdout", line: "a warning" });
+  });
+
   it("stdout skips empty or whitespace-only lines", () => {
     const events: Event[] = [
       evt(1, "opencode_stdout", { line: "" }),
@@ -582,6 +601,19 @@ describe("progress updates", () => {
   it("skips the codex envelope messages the progress events already cover", () => {
     expect(buildItems([envelope("Vou ler o ficheiro.", null)])).toEqual([]);
     expect(buildItems([envelope(null, { total: 3 })])).toEqual([]);
+  });
+
+  it("shows an antigravity reply once when it is also a progress event", () => {
+    const step = (seq: number, fields: Record<string, unknown>) =>
+      evt(seq, "antigravity_event", { raw: { event: "step_update", step_update: { conversation_id: "c", ...fields } } });
+    const items = buildItems([
+      step(1, { step_index: 1, state: "ACTIVE", step_type: "agent_response", text_delta: "Vou ler" }),
+      step(2, { step_index: 1, state: "DONE", step_type: "agent_response", text_delta: " o ficheiro.\n" }),
+      evt(3, "progress", { text: "Vou ler o ficheiro." }),
+      step(4, { step_index: 2, state: "DONE", step_type: "tool", tool_name: "read_file" }),
+      step(5, { step_index: 3, state: "DONE", step_type: "agent_response", text_delta: "Feito." }),
+    ]);
+    expect(items.map((i) => i.kind)).toEqual(["progress", "tool", "message"]);
   });
 
   it("keeps a codex message that only looks like JSON", () => {

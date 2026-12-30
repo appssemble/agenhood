@@ -1,0 +1,122 @@
+[
+  [
+    "status_change",
+    {
+      "error": null,
+      "from": "pending",
+      "result": null,
+      "to": "running"
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "conversation_id": "fbbb474b-cea2-4b9c-aede-f18507aa18ff",
+        "event": "init",
+        "init": {
+          "cwd": "/workspace",
+          "model": "gemini-4-neon-low",
+          "permission_mode": "request-review",
+          "tools": [
+            "run_command",
+            "write_file"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "step_update",
+        "step_update": {
+          "conversation_id": "fbbb474b-cea2-4b9c-aede-f18507aa18ff",
+          "state": "DONE",
+          "step_index": 0,
+          "step_type": "user_input"
+        }
+      }
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "step_update",
+        "step_update": {
+          "conversation_id": "fbbb474b-cea2-4b9c-aede-f18507aa18ff",
+          "state": "ACTIVE",
+          "step_index": 1,
+          "step_type": "agent_response",
+          "text_delta": "ping"
+        }
+      }
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "step_update",
+        "step_update": {
+          "conversation_id": "fbbb474b-cea2-4b9c-aede-f18507aa18ff",
+          "duration_seconds": 3.924853,
+          "state": "DONE",
+          "step_index": 1,
+          "step_type": "agent_response",
+          "text_delta": "\n",
+          "usage": {
+            "cache_read_tokens": 0,
+            "input_tokens": 12816,
+            "output_tokens": 22,
+            "thinking_tokens": 20,
+            "total_tokens": 12838
+          }
+        }
+      }
+    }
+  ],
+  [
+    "token_update",
+    {
+      "tokens_in": 12816,
+      "tokens_out": 22
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "result",
+        "result": {
+          "conversation_id": "fbbb474b-cea2-4b9c-aede-f18507aa18ff",
+          "duration_seconds": 3.943941,
+          "num_turns": 1,
+          "response": "ping\n",
+          "status": "SUCCESS",
+          "usage": {
+            "cache_read_tokens": 0,
+            "input_tokens": 12816,
+            "output_tokens": 22,
+            "thinking_tokens": 20,
+            "total_tokens": 12838
+          }
+        }
+      }
+    }
+  ],
+  [
+    "status_change",
+    {
+      "error": null,
+      "from": "running",
+      "result": {
+        "output": "ping\n",
+        "success": true
+      },
+      "to": "completed"
+    }
+  ]
+]

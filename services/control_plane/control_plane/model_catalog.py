@@ -69,6 +69,25 @@ def _claude_code_alias_entries() -> list[dict]:  # type: ignore[type-arg]
     ]
 
 
+def antigravity_entries(models: list[tuple[str, str]]) -> list[dict]:  # type: ignore[type-arg]
+    """Catalog entries for the ``(slug, label)`` pairs ``agy models`` lists.
+
+    The provider prefix is required: agy also serves ``claude-*`` slugs, which
+    would otherwise resolve to the Anthropic credential.
+    """
+    return [
+        {
+            "id": f"antigravity/{slug}",
+            "provider": "antigravity",
+            "label": label,
+            "category": "subscription",
+            "credentials": ["antigravity_subscription"],
+            "drivers": ["antigravity"],
+        }
+        for slug, label in models
+    ]
+
+
 def _with_speeds(entry: dict, speeds: list[str] | None) -> dict:  # type: ignore[type-arg]
     """Add the driver-native speed tiers, leaving entries without any unchanged."""
     if speeds:
@@ -274,6 +293,7 @@ def supports_speed(catalog: list[ModelEntry], model_id: str, speed: str) -> bool
 #   - opencode / codex register only the OpenAI (Codex) backend from an OAuth
 #     credential, so an *anthropic* subscription cannot drive them.
 #   - claude-code is anthropic-only and is built around the anthropic subscription.
+#   - antigravity runs only on the Antigravity (Google) subscription.
 #   - vanilla calls provider APIs with API keys; an OAuth token is not an API key.
 # A provider NOT listed for a driver requires an API key for that driver; a
 # subscription alone does not make its models runnable there.
@@ -282,7 +302,11 @@ _DRIVER_SUBSCRIPTION_PROVIDERS: dict[str, set[str]] = {
     "opencode": {"openai"},
     "codex": {"openai"},
     "claude-code": {"anthropic"},
+    "antigravity": {"antigravity"},
 }
+
+
+_SUBSCRIPTION_PROVIDERS = set().union(*_DRIVER_SUBSCRIPTION_PROVIDERS.values())
 
 
 def driver_can_use_subscription(driver: str, provider: str) -> bool:
@@ -319,12 +343,9 @@ def methods_from_credential_rows(rows: list[dict]) -> set[str]:  # type: ignore[
     methods: set[str] = {"keyless"}
     for r in rows:
         provider, auth_method = r.get("provider"), r.get("auth_method")
-        if auth_method == "oauth_subscription" and provider == "openai":
+        if auth_method == "oauth_subscription" and provider in _SUBSCRIPTION_PROVIDERS:
             if r.get("status", "active") == "active":
-                methods.add("openai_subscription")
-        elif auth_method == "oauth_subscription" and provider == "anthropic":
-            if r.get("status", "active") == "active":
-                methods.add("anthropic_subscription")
+                methods.add(f"{provider}_subscription")
         elif auth_method == "api_key":
             m = _API_KEY_METHOD.get(provider or "")
             if m:

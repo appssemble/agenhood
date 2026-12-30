@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from agentcore.drivers.antigravity import AntigravityDriver
 from agentcore.drivers.api import ApiDriver
 from agentcore.drivers.claude_code import ClaudeCodeDriver
 from agentcore.drivers.codex import CodexDriver
@@ -42,6 +43,7 @@ ALL_DRIVERS: list[DriverEntry] = [
     DriverEntry("opencode", OpencodeDriver(), subprocess=True),
     DriverEntry("codex", CodexDriver(), subprocess=True),
     DriverEntry("claude-code", ClaudeCodeDriver(), subprocess=True),
+    DriverEntry("antigravity", AntigravityDriver(), subprocess=True),
 ]
 
 

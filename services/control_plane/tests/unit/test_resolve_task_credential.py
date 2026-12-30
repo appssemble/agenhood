@@ -6,6 +6,7 @@ master key — no DB, no docker.
 from __future__ import annotations
 
 import os
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -140,3 +141,64 @@ async def test_anthropic_behavior_unchanged() -> None:
     )
     assert cred == "sk-ant-9999"
     assert used == "api_key"
+
+
+# --- antigravity: hour-long tokens ------------------------------------------
+
+
+def _fresh_token(monkeypatch: pytest.MonkeyPatch, *, seconds: int) -> list[timedelta]:
+    """Fake the refresh with a token of this lifetime; returns the lifetimes asked for."""
+    asked: list[timedelta] = []
+
+    async def fake(session, row, *, settings, master_key, now, min_lifetime):
+        asked.append(min_lifetime)
+        return {"access_token": "acc", "refresh_token": "ref", "account_id": "acct",
+                "id_token": None, "expires_at": now + timedelta(seconds=seconds)}
+
+    monkeypatch.setattr("control_plane.oauth_service.ensure_fresh_oauth", fake)
+    return asked
+
+
+def _oauth_session(provider: str) -> FakeSession:
+    session = FakeSession({provider: [
+        {"id": "cred_1", "provider": provider, "auth_method": "oauth_subscription",
+         "status": "active"},
+    ]})
+
+    async def commit() -> None:
+        pass
+
+    session.commit = commit  # type: ignore[attr-defined]
+    return session
+
+
+async def _resolve(provider: str, driver: str, model: str, timeout_seconds: int):
+    return await resolve_task_credential(
+        _oauth_session(provider), settings=SETTINGS, tenant_id="ten_1",
+        config=AgentConfig(driver=driver, model=model), timeout_seconds=timeout_seconds,
+    )
+
+
+async def test_antigravity_asks_for_a_token_that_outlasts_the_task(monkeypatch) -> None:
+    asked = _fresh_token(monkeypatch, seconds=3599)
+    cred, kind, meta, _used = await _resolve(
+        "antigravity", "antigravity", "antigravity/gemini-4-neon-low", 1800
+    )
+    assert (cred, kind) == ("acc", "oauth_subscription")
+    assert asked == [timedelta(seconds=2100)]
+    assert list(meta) == ["expires_ms"]
+
+
+async def test_antigravity_task_longer_than_a_token_is_rejected(monkeypatch) -> None:
+    _fresh_token(monkeypatch, seconds=3599)
+    with pytest.raises(APIError) as exc:
+        await _resolve("antigravity", "antigravity", "antigravity/gemini-4-neon-low", 3400)
+    assert exc.value.code == "task_timeout_too_long"
+    assert "3299 seconds" in exc.value.message
+
+
+async def test_other_subscriptions_keep_their_metadata(monkeypatch) -> None:
+    asked = _fresh_token(monkeypatch, seconds=7200)
+    _cred, _kind, meta, _used = await _resolve("openai", "codex", "gpt-6.2-sol", 1800)
+    assert asked == [timedelta(0)]
+    assert meta["refresh_token"] == "ref" and meta["account_id"] == "acct"

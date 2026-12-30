@@ -1,0 +1,195 @@
+[
+  [
+    "status_change",
+    {
+      "error": null,
+      "from": "pending",
+      "result": null,
+      "to": "running"
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "conversation_id": "0665bcca-69f0-4cca-b2d0-f508605b3258",
+        "event": "init",
+        "init": {
+          "cwd": "/workspace",
+          "model": "gemini-4-neon-low",
+          "permission_mode": "always-proceed",
+          "tools": [
+            "run_command",
+            "write_file"
+          ]
+        }
+      }
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "step_update",
+        "step_update": {
+          "conversation_id": "0665bcca-69f0-4cca-b2d0-f508605b3258",
+          "state": "DONE",
+          "step_index": 0,
+          "step_type": "user_input"
+        }
+      }
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "step_update",
+        "step_update": {
+          "conversation_id": "0665bcca-69f0-4cca-b2d0-f508605b3258",
+          "duration_seconds": 3.6864689999999998,
+          "state": "DONE",
+          "step_index": 1,
+          "step_type": "agent_response",
+          "usage": {
+            "cache_read_tokens": 0,
+            "input_tokens": 12097,
+            "output_tokens": 81,
+            "thinking_tokens": 42,
+            "total_tokens": 12178
+          }
+        }
+      }
+    }
+  ],
+  [
+    "token_update",
+    {
+      "tokens_in": 12097,
+      "tokens_out": 81
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "step_update",
+        "step_update": {
+          "conversation_id": "0665bcca-69f0-4cca-b2d0-f508605b3258",
+          "state": "ACTIVE",
+          "step_index": 2,
+          "step_type": "tool",
+          "tool_info": {
+            "name": "run_command",
+            "parameters": {
+              "CommandLine": "echo hello"
+            }
+          },
+          "tool_name": "run_command"
+        }
+      }
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "step_update",
+        "step_update": {
+          "conversation_id": "0665bcca-69f0-4cca-b2d0-f508605b3258",
+          "duration_seconds": 0.530139,
+          "state": "DONE",
+          "step_index": 2,
+          "step_type": "tool",
+          "tool_info": {
+            "name": "run_command",
+            "output": "Command exited with code 0.\n\nCommand output:\nhello\r\n",
+            "parameters": {
+              "CommandLine": "echo hello"
+            }
+          },
+          "tool_name": "run_command"
+        }
+      }
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "step_update",
+        "step_update": {
+          "conversation_id": "0665bcca-69f0-4cca-b2d0-f508605b3258",
+          "state": "ACTIVE",
+          "step_index": 3,
+          "step_type": "agent_response",
+          "text_delta": "done"
+        }
+      }
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "step_update",
+        "step_update": {
+          "conversation_id": "0665bcca-69f0-4cca-b2d0-f508605b3258",
+          "duration_seconds": 3.178542,
+          "state": "DONE",
+          "step_index": 3,
+          "step_type": "agent_response",
+          "text_delta": "\n",
+          "usage": {
+            "cache_read_tokens": 9895,
+            "input_tokens": 2317,
+            "output_tokens": 10,
+            "thinking_tokens": 8,
+            "total_tokens": 2327
+          }
+        }
+      }
+    }
+  ],
+  [
+    "token_update",
+    {
+      "tokens_in": 14414,
+      "tokens_out": 91
+    }
+  ],
+  [
+    "antigravity_event",
+    {
+      "raw": {
+        "event": "result",
+        "result": {
+          "conversation_id": "0665bcca-69f0-4cca-b2d0-f508605b3258",
+          "duration_seconds": 6.92828,
+          "num_turns": 1,
+          "response": "done\n",
+          "status": "SUCCESS",
+          "usage": {
+            "cache_read_tokens": 9895,
+            "input_tokens": 14414,
+            "output_tokens": 91,
+            "thinking_tokens": 50,
+            "total_tokens": 14505
+          }
+        }
+      }
+    }
+  ],
+  [
+    "status_change",
+    {
+      "error": null,
+      "from": "running",
+      "result": {
+        "output": "done\n",
+        "success": true
+      },
+      "to": "completed"
+    }
+  ]
+]

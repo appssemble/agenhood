@@ -32,16 +32,27 @@ EFFORT_DRIVERS = {"opencode", "claude-code", "codex"}
 REASONING_SUMMARY_DRIVERS = {"codex"}
 
 # Drivers that can narrate progress as `progress` events (AgentConfig.progress_updates).
-PROGRESS_UPDATES_DRIVERS = {"codex", "claude-code"}
+PROGRESS_UPDATES_DRIVERS = {"codex", "claude-code", "antigravity"}
 
 # Drivers whose CLI can ask for a faster serving tier (AgentConfig.speed).
 SPEED_DRIVERS = {"codex", "claude-code"}
+
+# Drivers whose CLI can only add to its own system prompt, not replace it.
+AUGMENT_ONLY_DRIVERS = {"antigravity"}
 
 # Boolean AgentConfig flags that only some drivers can turn on.
 DRIVER_FLAGS = {
     "reasoning_summary": REASONING_SUMMARY_DRIVERS,
     "progress_updates": PROGRESS_UPDATES_DRIVERS,
 }
+
+
+def validate_prompt_mode_for_driver(driver: str, mode: str | None) -> None:
+    if mode == "replace" and driver in AUGMENT_ONLY_DRIVERS:
+        raise validation_error(
+            f"driver '{driver}' cannot replace the CLI's system prompt; use 'augment'",
+            field="system_prompt_mode",
+        )
 
 
 def default_tools_for(driver: str) -> list[str] | None:
@@ -129,6 +140,8 @@ def validate_config(config: AgentConfig, tenant_limits: dict[str, Any]) -> None:
             f"system_prompt_mode '{config.system_prompt_mode}' is not legal",
             field="system_prompt_mode",
         )
+
+    validate_prompt_mode_for_driver(config.driver, config.system_prompt_mode)
 
     # 5. Tools allowed/editable for the driver.
     template = driver.default_template

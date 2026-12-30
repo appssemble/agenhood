@@ -61,6 +61,7 @@ never hand-write the directive.
 | `opencode` | positional argv (`sys.argv[-1]`) | OpenCode JSONL |
 | `codex` | stdin (`sys.stdin.read()`) | Codex JSONL |
 | `claude-code` | stdin (`sys.stdin.read()`) | Claude-Code JSONL |
+| `antigravity` | stdin (one JSON user message) | `agy` stream-json |
 
 The stubs share `_stublib.py` helpers (`read_script`, `materialize_files`,
 `final_text`, `is_error`, `is_malformed`, `is_never_done`, `usage`,
@@ -79,7 +80,7 @@ The agent container is configured with:
 - `SHIM_TOKEN=test-shim-token` (tests send `Authorization: Bearer test-shim-token`)
 - `ANTHROPIC_BASE_URL=http://stub-llm:9000` (vanilla driver points here)
 - `PATH` prepended with `/opt/driver-stubs` (so `opencode`, `codex`,
-  `claude` resolve to our fakes instead of real CLIs)
+  `claude`, `agy` resolve to our fakes instead of real CLIs)
 - `deploy/driver_stubs/` bind-mounted read-only at `/opt/driver-stubs`
 
 The production image is **not rebuilt** between test runs; only the stub

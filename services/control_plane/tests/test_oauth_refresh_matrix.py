@@ -50,36 +50,35 @@ _SECRET = "sk-ant-supersecret-REFRESH-acct-token"
 
 # ── 1. Provider-aware refresh dispatch matrix ────────────────────────────────
 #
-# _refresh_with_retry selects _anthropic_refresh for provider="anthropic"
-# and refresh_access_token (openai) for everything else.
+# Each provider's refresh token goes only to that provider.
 
-@pytest.mark.parametrize("provider,expect_anthropic", [
-    ("anthropic", True),
-    ("openai", False),
-])
-async def test_refresh_picks_provider_specific_endpoint(
-    provider, expect_anthropic, monkeypatch
-):
-    """Matrix: anthropic → _anthropic_refresh; openai → refresh_access_token."""
-    called = {"anthropic": 0, "openai": 0}
+@pytest.mark.parametrize("provider", ["anthropic", "openai", "antigravity"])
+async def test_refresh_picks_provider_specific_endpoint(provider, monkeypatch):
+    called: list[str] = []
 
-    async def fake_anthropic(settings, refresh_token):
-        called["anthropic"] += 1
-        return {"access_token": "a", "refresh_token": "r", "id_token": "", "expires_in": 3600}
+    def fake(name):
+        async def refresh(settings, refresh_token):
+            called.append(name)
+            return {"access_token": "a", "refresh_token": "r", "id_token": "",
+                    "expires_in": 3600}
+        return refresh
 
-    async def fake_openai(settings, refresh_token):
-        called["openai"] += 1
-        return {"access_token": "a", "refresh_token": "r", "id_token": "", "expires_in": 3600}
-
-    # Patch at the oauth_service module namespace — that is where the dispatch
-    # reads them from (imported names bound at module level).
-    monkeypatch.setattr(oauth_service, "_anthropic_refresh", fake_anthropic, raising=False)
-    monkeypatch.setattr(oauth_service, "refresh_access_token", fake_openai, raising=False)
+    monkeypatch.setattr(oauth_service, "_anthropic_refresh", fake("anthropic"))
+    monkeypatch.setattr(oauth_service, "_antigravity_refresh", fake("antigravity"))
+    monkeypatch.setattr(oauth_service, "refresh_access_token", fake("openai"))
 
     await oauth_service._refresh_with_retry(object(), "refresh-xyz", provider=provider)
 
-    assert (called["anthropic"] == 1) is expect_anthropic
-    assert (called["openai"] == 1) is (not expect_anthropic)
+    assert called == [provider]
+
+
+async def test_refresh_rejects_an_unknown_provider(monkeypatch):
+    async def fail(settings, refresh_token):
+        raise AssertionError("token sent to the wrong provider")
+
+    monkeypatch.setattr(oauth_service, "refresh_access_token", fail)
+    with pytest.raises(ValueError, match="mystery"):
+        await oauth_service._refresh_with_retry(object(), "ref", provider="mystery")
 
 
 # ── 2. Retry budget: transient error exhausts 3 attempts ────────────────────
@@ -476,3 +475,42 @@ def test_opencode_keyless_classification_is_per_model_not_per_provider():
     assert credentials_service.model_is_keyless("opencode/deepseek-v4-flash-free") is True
     assert credentials_service.model_is_keyless("opencode/kimi-k2") is False
     assert credentials_service.model_is_keyless("opencode-go/glm-5.2") is False
+
+
+# ── 9. min_lifetime: a valid token too short for the task is refreshed ───────
+
+@pytest.mark.parametrize("min_lifetime,refreshes", [(None, False), (2100, True)])
+async def test_ensure_fresh_oauth_min_lifetime(min_lifetime, refreshes, monkeypatch):
+    from control_plane.config import Settings
+
+    now = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
+    row = build_oauth_credential_row(
+        tenant_id="ten_x", provider="antigravity", access_token="stored", refresh_token="ref",
+        token_expires_at=now + timedelta(minutes=20), account_id=None, created_by=None,
+        master_key=_KEY,
+    )
+    providers: list[str] = []
+
+    async def fake_refresh(settings, refresh_token, provider):
+        providers.append(provider)
+        return {"access_token": "renewed", "refresh_token": "ref", "expires_in": 3599}
+
+    class FakeResult:
+        def mappings(self):
+            return self
+
+        def first(self):
+            return row
+
+    class FakeSession:
+        async def execute(self, *args, **kwargs):
+            return FakeResult()
+
+    monkeypatch.setattr(oauth_service, "_refresh_with_retry", fake_refresh)
+    kwargs = {} if min_lifetime is None else {"min_lifetime": timedelta(seconds=min_lifetime)}
+    out = await oauth_service.ensure_fresh_oauth(
+        FakeSession(), row, settings=Settings.from_env(), master_key=_KEY, now=now, **kwargs,
+    )
+
+    assert out["access_token"] == ("renewed" if refreshes else "stored")
+    assert providers == (["antigravity"] if refreshes else [])

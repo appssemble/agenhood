@@ -226,6 +226,36 @@ function fromRaw(id: string, raw: unknown): Item | null {
   return type ? { id, kind: "event", label: type } : null;
 }
 
+// agy reports a step several times: replies arrive as `text_delta` pieces to
+// join, and tools are shown once finished. Its `result` repeats the reply.
+function pushAntigravityStep(
+  items: Item[], replies: Map<string, Extract<Item, { kind: "message" }>>, id: string, raw: unknown,
+) {
+  const step = (raw as Record<string, any> | undefined)?.step_update as Record<string, any> | undefined;
+  if (!step) return;
+  if (step.step_type === "tool") {
+    if (step.state === "ACTIVE") return;
+    items.push({
+      id, kind: "tool", name: String(step.tool_name ?? "tool"),
+      args: formatArgs(step.tool_info?.parameters),
+      ok: step.state === "DONE",
+      durationMs: typeof step.duration_seconds === "number" ? step.duration_seconds * 1000 : undefined,
+      output: asText(step.tool_info?.output) ?? undefined,
+    });
+    return;
+  }
+  if (step.step_type !== "agent_response" || typeof step.text_delta !== "string") return;
+  const key = `${step.conversation_id}:${step.step_index}`;
+  const reply = replies.get(key);
+  if (reply) {
+    reply.text += step.text_delta;
+  } else if (step.text_delta.trim()) {
+    const item = { id, kind: "message" as const, text: step.text_delta };
+    replies.set(key, item);
+    items.push(item);
+  }
+}
+
 // Build the ordered item list. tool_call pairs with its tool_result by
 // tool_use_id (the result carries ok / duration / output content).
 export function buildItems(events: Event[]): Item[] {
@@ -238,6 +268,7 @@ export function buildItems(events: Event[]): Item[] {
   }
 
   const items: Item[] = [];
+  const antigravityReplies = new Map<string, Extract<Item, { kind: "message" }>>();
   for (const e of events) {
     const p = e.payload as Record<string, any>;
     const id = String(e.seq);
@@ -267,6 +298,9 @@ export function buildItems(events: Event[]): Item[] {
         break; // folded into tool_call / cumulative counter (shown in the footer)
       case "progress": {
         const text = asText(p.text);
+        // agy's reply is already listed as a message.
+        const last = items[items.length - 1];
+        if (last?.kind === "message" && last.text.trim() === text) items.pop();
         if (text) items.push({ id, kind: "progress", text });
         break;
       }
@@ -292,11 +326,15 @@ export function buildItems(events: Event[]): Item[] {
         break;
       case "opencode_stdout":
       case "codex_stdout":
-      case "claude_stdout": {
+      case "claude_stdout":
+      case "antigravity_stdout": {
         const line = asText(p.line);
         if (line) items.push({ id, kind: "stdout", line });
         break;
       }
+      case "antigravity_event":
+        pushAntigravityStep(items, antigravityReplies, id, p.raw);
+        break;
       default: {
         const it = fromRaw(id, p.raw ?? p);
         if (it) items.push(it);
