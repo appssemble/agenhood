@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
 import jsonschema
@@ -620,10 +620,16 @@ async def resolve_task_credential(
         oauth_row = next(
             r for r in cred_rows if r["auth_method"] == "oauth_subscription"
         )
+        # Google tokens last an hour, so one is renewed whenever it is too short
+        # for this task, and the refresh token stays out of the container.
+        short_lived = lookup_provider == "antigravity"
+        grace_seconds = settings.oauth_subscription_grace_seconds
+        needed_seconds = timeout_seconds + grace_seconds if short_lived else timeout_seconds
         has_api_key = any(r["auth_method"] == "api_key" for r in cred_rows)
         try:
             fresh = await ensure_fresh_oauth(
-                session, oauth_row, settings=settings, master_key=master, now=now
+                session, oauth_row, settings=settings, master_key=master, now=now,
+                min_lifetime=timedelta(seconds=needed_seconds if short_lived else 0),
             )
             await session.commit()
         except OAuthReauthRequired:
@@ -633,17 +639,29 @@ async def resolve_task_credential(
             # Long-task rule (spec §6.5): enforce on the FRESH token — it must
             # outlast the task timeout, else fall back rather than risk it
             # expiring mid-task.
-            if (fresh["expires_at"] - now).total_seconds() < timeout_seconds:
+            lifetime_seconds = (fresh["expires_at"] - now).total_seconds()
+            if short_lived and lifetime_seconds < needed_seconds:
+                raise api_error(
+                    400, "task_timeout_too_long",
+                    f"{config.driver} tasks can run for at most "
+                    f"{max(0, int(lifetime_seconds - grace_seconds))} seconds, "
+                    "because the subscription token expires after that",
+                    "timeout_seconds",
+                )
+            if lifetime_seconds < needed_seconds:
                 chosen = "api_key" if has_api_key else None
             else:
                 credential = fresh["access_token"]
                 credential_kind = "oauth_subscription"
                 credential_meta = {
-                    "account_id": fresh["account_id"],
                     "expires_ms": int(fresh["expires_at"].timestamp() * 1000),
-                    "refresh_token": fresh["refresh_token"],
-                    "id_token": fresh.get("id_token"),
                 }
+                if not short_lived:
+                    credential_meta |= {
+                        "account_id": fresh["account_id"],
+                        "refresh_token": fresh["refresh_token"],
+                        "id_token": fresh.get("id_token"),
+                    }
                 credential_used = "oauth_subscription"
     if chosen == "api_key":
         api_row = next(r for r in cred_rows if r["auth_method"] == "api_key")

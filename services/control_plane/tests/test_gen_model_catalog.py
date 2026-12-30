@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 import json  # noqa: E402
 
 from gen_model_catalog import (  # noqa: E402
+    parse_antigravity_models,
     parse_codex_models,
     parse_codex_speeds,
     parse_model_ids,
@@ -111,3 +112,37 @@ def test_parse_codex_speeds_keeps_known_tiers_of_listed_models() -> None:
         "gpt-6.2-sol": ["fast", "ultrafast"],
         "gpt-6-luna": ["fast"],
     }
+
+
+def test_parse_antigravity_models_reads_slug_and_label() -> None:
+    text = (
+        "Fetching available models...\n"
+        "gemini-4-neon-high\tGemini Neon (High)\n"
+        "claude-opus-5-5-low\tClaude Opus 5.5 (Low)\n"
+    )
+    assert parse_antigravity_models(text) == [
+        ("gemini-4-neon-high", "Gemini Neon (High)"),
+        ("claude-opus-5-5-low", "Claude Opus 5.5 (Low)"),
+    ]
+
+
+def test_antigravity_only_leaves_other_entries_alone(tmp_path, monkeypatch) -> None:
+    import gen_model_catalog as gen
+
+    other = {"id": "gpt-x", "provider": "openai"}
+    stale = {"id": "antigravity/old", "provider": "antigravity"}
+    out = tmp_path / "catalog.json"
+    out.write_text(json.dumps({"models": [stale, other]}))
+    monkeypatch.setattr(gen, "_OUT", out)
+    monkeypatch.setattr(gen, "_run_agy_models", lambda path: [("new", "New")])
+    monkeypatch.setattr(sys, "argv", ["gen", "--antigravity-only"])
+
+    monkeypatch.setenv("MODELS_CATALOG_ANTIGRAVITY_AUTH", "/login")
+    gen.main()
+    models = json.loads(out.read_text())["models"]
+    assert [m["id"] for m in models] == ["antigravity/new", "gpt-x"]
+    assert models[1] == other
+
+    monkeypatch.delenv("MODELS_CATALOG_ANTIGRAVITY_AUTH")
+    gen.main()
+    assert json.loads(out.read_text())["models"] == models

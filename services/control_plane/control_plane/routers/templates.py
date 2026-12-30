@@ -16,7 +16,10 @@ from agentcore.tools.base import TOOLS
 from control_plane.auth.crypto import load_key_from_env
 from control_plane.auth.principal import Principal, require_admin, resolve_principal
 from control_plane.config import Settings
-from control_plane.config_validation import default_tools_for
+from control_plane.config_validation import (
+    default_tools_for,
+    validate_prompt_mode_for_driver,
+)
 from control_plane.env_vars import public_env_vars, store_env_vars
 from control_plane.errors import APIError, api_error, not_found, validation_error
 from control_plane.ids import new_template_id
@@ -316,6 +319,7 @@ async def create_template(
     if new_row["driver"] not in DRIVERS:
         raise validation_error(f"unknown driver: {new_row['driver']!r}", field="driver")
     validate_effort(new_row["effort"])
+    validate_prompt_mode_for_driver(new_row["driver"], new_row["system_prompt_mode"])
 
     new_row.update(validate_template_runtime(
         image_variant=body.get("image_variant"),
@@ -400,6 +404,9 @@ async def patch_template(
             updates["context"] = context_from_body(updates["context"])
         if "effort" in updates:
             validate_effort(updates["effort"])
+        if {"driver", "system_prompt_mode"} & updates.keys():
+            prompt = {**row_dict, **updates}
+            validate_prompt_mode_for_driver(prompt["driver"], prompt["system_prompt_mode"])
         if "env_vars" in updates:
             updates["env_vars"] = template_env_from_body(
                 updates["env_vars"], existing=row_dict.get("env_vars")

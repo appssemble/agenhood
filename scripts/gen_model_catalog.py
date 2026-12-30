@@ -16,6 +16,10 @@ models Codex can actually run (visibility == "list"). Without it, codex membersh
 falls back to the legacy `*codex*` substring heuristic (wrong in both directions —
 see control_plane.model_catalog._codex_can_run).
 
+Antigravity models come from `agy models`, which needs a signed-in account: set
+MODELS_CATALOG_ANTIGRAVITY_AUTH to agy's login file. Without it the committed
+Antigravity entries are kept. `--antigravity-only` refreshes just those entries.
+
 Classifies via the shared control_plane.model_catalog.build_catalog_entries and
 writes the artifact.
 
@@ -34,7 +38,10 @@ from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(_REPO / "services" / "control_plane"))
-from control_plane.model_catalog import build_catalog_entries  # noqa: E402
+from control_plane.model_catalog import (  # noqa: E402
+    antigravity_entries,
+    build_catalog_entries,
+)
 
 _IMAGE = os.environ.get("AGENT_IMAGE", "agent-runtime:v0.2.0")
 _OUT = _REPO / "services/control_plane/control_plane/model_catalog.json"
@@ -124,6 +131,46 @@ def _run_codex_debug_models(auth_path: str) -> str:
     return res.stdout
 
 
+def parse_antigravity_models(text: str) -> list[tuple[str, str]]:
+    """``(slug, label)`` pairs from `agy models` stdout (tab-separated lines)."""
+    rows = (ln.split("\t") for ln in text.splitlines())
+    return [(r[0].strip(), r[1].strip()) for r in rows if len(r) == 2 and r[0].strip()]
+
+
+def _run_agy_models(auth_path: str) -> list[tuple[str, str]]:
+    with tempfile.TemporaryDirectory() as d:
+        Path(d, "login").write_text(Path(auth_path).read_text())
+        cmd = [
+            "docker", "run", "--rm", "-v", f"{d}/login:/seed/login:ro",
+            "--entrypoint", "sh", _IMAGE, "-c",
+            "mkdir -p /home/agent/.gemini/antigravity-cli && "
+            "cp /seed/login /home/agent/.gemini/antigravity-cli/antigravity-oauth-token && "
+            "HOME=/home/agent AGY_CLI_DISABLE_AUTO_UPDATE=1 agy models",
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=180, check=True)
+    models = parse_antigravity_models(res.stdout)
+    if not models:
+        raise RuntimeError("agy models listed nothing; is the login still valid?")
+    return models
+
+
+def _antigravity_catalog(committed: list[dict]) -> list[dict]:  # type: ignore[type-arg]
+    auth_path = os.environ.get("MODELS_CATALOG_ANTIGRAVITY_AUTH")
+    if auth_path:
+        return antigravity_entries(_run_agy_models(auth_path))
+    print(
+        "MODELS_CATALOG_ANTIGRAVITY_AUTH not set: keeping the committed Antigravity entries",
+        file=sys.stderr,
+    )
+    return [m for m in committed if m["provider"] == "antigravity"]
+
+
+def _write_catalog(entries: list[dict]) -> None:  # type: ignore[type-arg]
+    entries.sort(key=lambda m: m["id"])
+    _OUT.write_text(json.dumps({"models": entries}, indent=2) + "\n")
+    print(f"wrote {_OUT} ({len(entries)} models)")
+
+
 def _opencode_auth_from(auth: dict) -> dict:  # type: ignore[type-arg]
     """Accept MODELS_CATALOG_CODEX_AUTH in either opencode or codex format.
 
@@ -151,6 +198,12 @@ def _opencode_auth_from(auth: dict) -> dict:  # type: ignore[type-arg]
 
 
 def main() -> None:
+    committed = json.loads(_OUT.read_text())["models"] if _OUT.exists() else []
+    antigravity = _antigravity_catalog(committed)
+    if "--antigravity-only" in sys.argv[1:]:
+        others = [m for m in committed if m["provider"] != "antigravity"]
+        _write_catalog(others + antigravity)
+        return
     base = _run_opencode_models(_PLACEHOLDER_AUTH)
     go = _run_opencode_models(_PLACEHOLDER_GO_AUTH)
     go_only = [m for m in go if m not in base]
@@ -180,9 +233,7 @@ def main() -> None:
     entries = build_catalog_entries(
         base, sub, codex_ids=codex_ids, go_ids=go, codex_speeds=codex_speeds
     )
-    entries.sort(key=lambda m: m["id"])
-    _OUT.write_text(json.dumps({"models": entries}, indent=2) + "\n")
-    print(f"wrote {_OUT} ({len(entries)} models)")
+    _write_catalog(entries + antigravity)
 
 
 if __name__ == "__main__":

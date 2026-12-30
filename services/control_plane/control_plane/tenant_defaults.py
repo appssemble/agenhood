@@ -18,7 +18,7 @@ _DEFAULTS: dict = {  # type: ignore[type-arg]
     "idle_pause_minutes": 20,
     "archive_after_hours": 72,
     "reclaim_after_days": 30,
-    "allowed_drivers": ["vanilla", "opencode", "codex", "claude-code", "api"],
+    "allowed_drivers": ["vanilla", "opencode", "codex", "claude-code", "api", "antigravity"],
 }
 
 
