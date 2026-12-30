@@ -6,7 +6,7 @@ import type {
   Container, ContainerConfigResponse, AgentConfig, Template, TaskSummary, EnvVar,
   TaskDetail, FileEntry, ApiKeyRow, ApiKeyCreated, Credential, CredentialProvider, User, StaffUser, Me,
   UsageResponse, BreakdownResponse, TenantTaskSummary,
-  OAuthStartResponse, OAuthConnectionStatus, AnthropicOAuthStart, AnthropicOAuthComplete, ModelOption,
+  OAuthStartResponse, OAuthConnectionStatus, PasteCodeOAuthStart, PasteCodeOAuthComplete, PasteCodeProvider, ModelOption,
   GitRemote, LinkedRepo, GitSnapshot, Skill, TemplateSavePayload, Event,
   ScheduledTask, ScheduledTaskCreate, ScheduledTaskUpdate, Role, ImageTagsResponse,
   McpServer, McpAuthType,
@@ -364,7 +364,7 @@ export function useSetCredential() {
 export const useCredentialProviders = () =>
   useQuery({
     queryKey: ["credential-providers"] as const,
-    queryFn: () => api.get<{ providers: CredentialProvider[] }>("/v1/credentials/providers"),
+    queryFn: () => api.get<{ providers: CredentialProvider[]; subscriptions?: string[] }>("/v1/credentials/providers"),
   });
 
 export function useStartOpenAIOAuth() {
@@ -376,19 +376,20 @@ export function useStartOpenAIOAuth() {
   });
 }
 
-export function useStartAnthropicOAuth() {
+export function useStartPasteCodeOAuth() {
   return useMutation({
-    mutationFn: () =>
-      api.post<AnthropicOAuthStart>("/v1/credentials/oauth/anthropic/start", {
+    mutationFn: (provider: PasteCodeProvider) =>
+      api.post<PasteCodeOAuthStart>(`/v1/credentials/oauth/${provider}/start`, {
         tos_acknowledged: true,
       }),
   });
 }
 
-export function useCompleteAnthropicOAuth() {
+export function useCompletePasteCodeOAuth() {
   return useMutation({
-    mutationFn: (b: { connection_id: string; code: string }) =>
-      api.post<AnthropicOAuthComplete>("/v1/credentials/oauth/anthropic/complete", b),
+    mutationFn: ({ provider, ...body }: {
+      provider: PasteCodeProvider; connection_id: string; code: string;
+    }) => api.post<PasteCodeOAuthComplete>(`/v1/credentials/oauth/${provider}/complete`, body),
   });
 }
 

@@ -63,6 +63,7 @@ One identical API, multiple execution engines, hot-swappable per agent via a dri
 | **Opencode** | An embedded coding harness that manages its own tools and context. |
 | **Codex** | OpenAI's Codex agent, with skill support. |
 | **Claude Code** | Anthropic's agent via `claude -p`, including subscription OAuth ("Connect Claude Code"). |
+| **Antigravity** | Google's agent via the `agy` CLI. Runs only on an Antigravity subscription ("Connect Antigravity"), which has to be [turned on first](#antigravity-subscription). |
 | **API** | A single direct LLM call per task — no tools, no workspace writes. Built for pure-inference workloads (classify/extract/rewrite) at high parallelism (worker cap 32). |
 
 New brains drop in without changing the public API.
@@ -144,6 +145,16 @@ API key:  tk_live_seedkey                       (seed tenant, for API use)
 ```
 
 Add an **Anthropic API key** (or connect a subscription) in **Settings → Credentials**, provision an agent, and hand it a task. Provisioning takes **under 5 seconds**.
+
+#### Antigravity subscription
+
+"Connect Antigravity" stays hidden until `ANTIGRAVITY_OAUTH_CLIENT_SECRET` is set in `deploy/.env` (see `deploy/.env.example`). It is the secret of the Google OAuth client that `agy` signs in with. Keep it out of git.
+
+Before you connect an account:
+
+- **Google may suspend its Antigravity access.** Google's terms don't allow this sign-in in other software, or sharing it between people.
+- The sign-in also grants access to the account's Google Cloud projects. The refresh token stays encrypted on the control plane, but a running task holds an access token that lasts up to an hour.
+- A task can run for a little under an hour at most, because it can't outlast that token.
 
 ```bash
 make logs    # tail dev logs

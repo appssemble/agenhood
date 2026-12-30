@@ -183,4 +183,15 @@ describe("ConfigFields", () => {
     expect(await screen.findByRole("switch", { name: "Fast" })).toBeInTheDocument();
     expect(screen.queryByText(/Runs Opus 5\.5/) !== null).toBe(shown);
   });
+
+  it.each([
+    ["antigravity", "augment" as const, false],
+    ["antigravity", "replace" as const, true],
+    ["codex", "augment" as const, true],
+  ])("%s on %s: prompt mode choice shown = %s", async (driver, system_prompt_mode, shown) => {
+    models();
+    renderWithProviders(<ConfigFields value={{ ...baseValue, driver, system_prompt_mode }} driverMeta={opencodeMeta} enabledSkills={[]} enabledMcpServers={[]} onPatch={vi.fn()} />);
+    expect(await screen.findByLabelText("System prompt")).toBeInTheDocument();
+    expect(screen.queryByText("Augment") !== null).toBe(shown);
+  });
 });

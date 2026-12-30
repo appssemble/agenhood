@@ -59,4 +59,14 @@ describe("ModelPicker", () => {
     expect(screen.queryByText(/^API key$/)).not.toBeInTheDocument();
     expect(screen.getByText(/needs OpenCode key/)).toBeInTheDocument();
   });
+
+  it("lists Antigravity models in their own section", async () => {
+    server.use(http.get("/v1/models", () => HttpResponse.json({ models: [
+      { id: "antigravity/gemini-4-neon-low", provider: "antigravity", label: "Gemini Neon (Low)", category: "subscription", drivers: ["antigravity"], available: false, requires: ["antigravity_subscription"] },
+    ] })));
+    renderWithProviders(<ModelPicker driver="antigravity" value="" onChange={() => {}} />);
+    expect(await screen.findByText("Gemini Neon (Low)")).toBeInTheDocument();
+    expect(screen.getByText("Antigravity subscription")).toBeInTheDocument();
+    expect(screen.getByText(/needs Antigravity subscription/i)).toBeInTheDocument();
+  });
 });

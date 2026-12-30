@@ -81,6 +81,14 @@ def claude_event(raw: dict[str, Any]) -> dict[str, Any]:
     return {"raw": raw}
 
 
+def antigravity_stdout(line: str) -> dict[str, Any]:
+    return {"line": line}
+
+
+def antigravity_event(raw: dict[str, Any]) -> dict[str, Any]:
+    return {"raw": raw}
+
+
 def status_change(
     *,
     from_status: str,

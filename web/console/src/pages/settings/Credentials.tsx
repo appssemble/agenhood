@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCredentials, useSetCredential, useStartOpenAIOAuth, fetchOAuthConnection, keys, useStartAnthropicOAuth, useCompleteAnthropicOAuth, useCredentialProviders } from "../../api/queries";
+import { useCredentials, useSetCredential, useStartOpenAIOAuth, fetchOAuthConnection, keys, useStartPasteCodeOAuth, useCompletePasteCodeOAuth, useCredentialProviders } from "../../api/queries";
 import { api, ApiError } from "../../api/client";
 import { useToast } from "../../components/Toast";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -13,7 +13,8 @@ import { Dropdown } from "../../ui/Dropdown";
 import { Icons } from "../../ui/Icon";
 import { EmptyRow } from "../../ui/EmptyState";
 import { formatDate } from "../../lib/format";
-import type { Credential } from "../../api/types";
+import type { Credential, PasteCodeProvider } from "../../api/types";
+import { PASTE_CODE_COPY, PasteCodeConnect } from "./PasteCodeConnect";
 
 export default function Credentials() {
   const { data } = useCredentials();
@@ -51,54 +52,59 @@ export default function Credentials() {
     setConnStatus("pending");
   }
 
-  const startClaude = useStartAnthropicOAuth();
-  const completeClaude = useCompleteAnthropicOAuth();
-  const [claudeOpen, setClaudeOpen] = useState(false);
-  const [claudeUrl, setClaudeUrl] = useState<string | null>(null);
-  const [claudeConnId, setClaudeConnId] = useState<string | null>(null);
-  const [claudeCode, setClaudeCode] = useState("");
+  const startPasteCode = useStartPasteCodeOAuth();
+  const completePasteCode = useCompletePasteCodeOAuth();
+  const [pasteProvider, setPasteProvider] = useState<PasteCodeProvider | null>(null);
+  const [pasteConn, setPasteConn] = useState<{ id: string; url: string } | null>(null);
+  const [pasteCode, setPasteCode] = useState("");
+  // Bumped on every open/close, so a late reply can't attach to another panel.
+  const pasteAttempt = useRef(0);
 
-  function closeClaude() {
-    setClaudeOpen(false);
-    setClaudeUrl(null);
-    setClaudeConnId(null);
-    setClaudeCode("");
+  function closePasteCode() {
+    pasteAttempt.current += 1;
+    setPasteProvider(null);
+    setPasteConn(null);
+    setPasteCode("");
   }
 
-  async function onConnectClaude() {
+  async function onConnectPasteCode(target: PasteCodeProvider) {
     setAddingKey(false);
     closeChatGPT();
-    closeClaude();
-    setClaudeOpen(true);
+    closePasteCode();
+    const attempt = pasteAttempt.current;
+    setPasteProvider(target);
     try {
-      const r = await startClaude.mutateAsync();
-      setClaudeConnId(r.connection_id);
-      setClaudeUrl(r.authorize_url);
+      const r = await startPasteCode.mutateAsync(target);
+      if (attempt === pasteAttempt.current) setPasteConn({ id: r.connection_id, url: r.authorize_url });
     } catch (err) {
-      toast.error("Couldn't start Claude connection", err instanceof ApiError ? err.message : undefined);
-      setClaudeOpen(false);
+      if (attempt !== pasteAttempt.current) return;
+      toast.error(`Couldn't start ${PASTE_CODE_COPY[target].name} connection`, err instanceof ApiError ? err.message : undefined);
+      closePasteCode();
     }
   }
 
-  async function onSubmitClaudeCode() {
-    if (!claudeConnId || !claudeCode.trim()) return;
+  async function onSubmitPasteCode() {
+    if (!pasteProvider || !pasteConn || !pasteCode.trim()) return;
+    const { name } = PASTE_CODE_COPY[pasteProvider];
     try {
-      const r = await completeClaude.mutateAsync({ connection_id: claudeConnId, code: claudeCode.trim() });
+      const r = await completePasteCode.mutateAsync({
+        provider: pasteProvider, connection_id: pasteConn.id, code: pasteCode.trim(),
+      });
       if (r.status === "connected") {
-        toast.success("Claude Code connected");
+        toast.success(`${name} connected`);
         qc.invalidateQueries({ queryKey: keys.credentials });
-        closeClaude();
+        closePasteCode();
       } else {
-        toast.error("Claude connection failed", r.error ?? undefined);
+        toast.error(`${name} connection failed`, r.error ?? undefined);
       }
     } catch (err) {
-      toast.error("Couldn't complete Claude connection", err instanceof ApiError ? err.message : undefined);
+      toast.error(`Couldn't complete ${name} connection`, err instanceof ApiError ? err.message : undefined);
     }
   }
 
   async function onConnectChatGPT() {
     setAddingKey(false);
-    closeClaude();
+    closePasteCode();
     setChatgptOpen(true);
     setConn(null);
     setConnStatus("pending");
@@ -176,7 +182,7 @@ export default function Credentials() {
             variant="secondary"
             size="sm"
             style={{ gap: 6, padding: "6px 12px 6px 10px" }}
-            onClick={() => { setApiKey(""); setAddingKey(true); closeChatGPT(); closeClaude(); }}
+            onClick={() => { setApiKey(""); setAddingKey(true); closeChatGPT(); closePasteCode(); }}
           >
             <Icons.Key w={14} />
             Add API key
@@ -194,11 +200,22 @@ export default function Credentials() {
             variant="primary"
             size="sm"
             style={{ gap: 6, padding: "6px 12px 6px 10px" }}
-            onClick={onConnectClaude}
+            onClick={() => onConnectPasteCode("anthropic")}
           >
             <Icons.Sparkles w={14} />
             Connect Claude Code
           </Button>
+          {provData?.subscriptions?.includes("antigravity") && (
+            <Button
+              variant="primary"
+              size="sm"
+              style={{ gap: 6, padding: "6px 12px 6px 10px" }}
+              onClick={() => onConnectPasteCode("antigravity")}
+            >
+              <Icons.Sparkles w={14} />
+              Connect Antigravity
+            </Button>
+          )}
         </div>
       </div>
 
@@ -326,83 +343,16 @@ export default function Credentials() {
         </div>
       )}
 
-      {/* Connect Claude Code — hero detail panel */}
-      {claudeOpen && (
-        <div className="cred-hero">
-          <aside className="cred-hero-aside">
-            <span className="cred-hero-badge">
-              <Icons.Sparkles style={{ width: 22, height: 22 }} />
-            </span>
-            <div className="cred-hero-title">Connect Claude Code</div>
-            <p className="cred-hero-lede">
-              Run tasks on your own Claude Pro/Max subscription instead of a metered API key.
-            </p>
-            <ul className="cred-hero-points">
-              <li><Icons.Check style={{ width: 14, height: 14 }} /> Uses your personal Claude plan</li>
-              <li><Icons.Check style={{ width: 14, height: 14 }} /> Authorize on Claude, then paste the code</li>
-              <li><Icons.Check style={{ width: 14, height: 14 }} /> Tokens stored encrypted</li>
-            </ul>
-          </aside>
-
-          <div className="cred-hero-main">
-            <button
-              type="button"
-              className="btn btn-ghost btn-icon btn-sm cred-hero-close"
-              aria-label="Close"
-              onClick={closeClaude}
-            >
-              <Icons.Close w={15} />
-            </button>
-
-            {claudeUrl ? (
-              <div style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 460 }}>
-                <ol className="cred-steps">
-                  <li>
-                    <span className="cred-step-n">1</span>
-                    <div>
-                      <div style={{ fontWeight: 600, fontSize: 13.5, marginBottom: 8 }}>
-                        Authorize on Claude
-                      </div>
-                      <a href={claudeUrl} target="_blank" rel="noreferrer" className="btn btn-primary" style={{ gap: 6 }}>
-                        Open Claude to authorize <Icons.ArrowRight w={14} />
-                      </a>
-                    </div>
-                  </li>
-                  <li>
-                    <span className="cred-step-n">2</span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 600, fontSize: 13.5, marginBottom: 8 }}>
-                        Paste the code Claude shows you
-                      </div>
-                      <Input
-                        id="claude-code"
-                        type="text"
-                        placeholder="Paste authorization code"
-                        value={claudeCode}
-                        onChange={(e) => setClaudeCode(e.target.value)}
-                      />
-                      <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                        <Button
-                          variant="primary"
-                          disabled={!claudeCode.trim() || completeClaude.isPending}
-                          onClick={onSubmitClaudeCode}
-                        >
-                          <Icons.Check w={15} /> Connect
-                        </Button>
-                        <Button variant="ghost" onClick={closeClaude}>Cancel</Button>
-                      </div>
-                    </div>
-                  </li>
-                </ol>
-              </div>
-            ) : (
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 10, fontSize: 13.5, color: "var(--muted)" }}>
-                <span className="cred-spin" />
-                Starting a secure connection…
-              </span>
-            )}
-          </div>
-        </div>
+      {pasteProvider && (
+        <PasteCodeConnect
+          provider={pasteProvider}
+          authorizeUrl={pasteConn?.url ?? null}
+          code={pasteCode}
+          submitting={completePasteCode.isPending}
+          onCodeChange={setPasteCode}
+          onSubmit={onSubmitPasteCode}
+          onClose={closePasteCode}
+        />
       )}
 
       {/* Credentials table */}
@@ -466,7 +416,7 @@ export default function Credentials() {
                 colSpan={6}
                 icon="Credentials"
                 title="No credentials yet"
-                description="Tasks will fail until you add an API key or connect a ChatGPT subscription."
+                description="Tasks will fail until you add an API key or connect a subscription."
               />
             )}
           </tbody>

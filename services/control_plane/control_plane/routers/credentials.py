@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import json
 import secrets
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Any
 
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Path, Request
@@ -13,7 +13,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import control_plane.tables as t
-from control_plane.anthropic_oauth import build_authorize_url, exchange_code, gen_pkce
+from control_plane import anthropic_oauth, antigravity_oauth
+from control_plane.anthropic_oauth import gen_pkce
 from control_plane.audit import audit
 from control_plane.auth.crypto import decrypt_secret, load_key_from_env
 from control_plane.auth.principal import (
@@ -169,6 +170,10 @@ class ProviderList(BaseModel):
         list[ProviderInfo],
         Field(description="Providers with an API-key model in the catalog."),
     ]
+    subscriptions: Annotated[
+        list[str],
+        Field(description="Providers whose subscription can be connected on this deployment."),
+    ]
 
 
 class OpenAiOAuthStart(BaseModel):
@@ -206,8 +211,8 @@ class ConnectionStatus(BaseModel):
     ]
 
 
-class AnthropicOAuthStart(BaseModel):
-    """Result of starting the Anthropic OAuth (PKCE) flow."""
+class PkceOAuthStart(BaseModel):
+    """Result of starting a paste-the-code OAuth (PKCE) flow."""
 
     connection_id: Annotated[str, Field(description="Id of the newly created pending connection.")]
     authorize_url: Annotated[
@@ -216,7 +221,7 @@ class AnthropicOAuthStart(BaseModel):
 
 
 class OAuthCompleteResult(BaseModel):
-    """Result of completing the Anthropic OAuth flow (success or failure)."""
+    """Result of completing a paste-the-code OAuth flow (success or failure)."""
 
     connection_id: Annotated[str, Field(description="Id of the connection.")]
     status: Annotated[
@@ -402,6 +407,15 @@ _PROVIDER_LABELS = {
 }
 
 
+def _connectable_subscriptions(settings: Settings) -> list[str]:
+    if settings.oauth_subscription_kill_switch:
+        return []
+    providers = ["anthropic", "openai"]
+    if antigravity_oauth.is_configured(settings):
+        providers.append("antigravity")
+    return providers
+
+
 @router.get(
     "/providers",
     response_model=ProviderList,
@@ -421,6 +435,8 @@ async def list_api_key_providers(
     — there is no API key to paste for them. Aliased catalog providers (e.g.
     ``opencode-go``) are folded into the provider id the key is stored under.
 
+    `subscriptions` lists the providers whose subscription can be connected here.
+
     Errors: 403 `forbidden` if the caller is not a tenant admin/owner or uses an
     API key instead of a session.
     """
@@ -433,7 +449,8 @@ async def list_api_key_providers(
     return {
         "providers": [
             {"id": pr, "label": _PROVIDER_LABELS.get(pr, pr.title())} for pr in providers
-        ]
+        ],
+        "subscriptions": _connectable_subscriptions(request.app.state.settings),
     }
 
 
@@ -618,7 +635,7 @@ async def stream_oauth_connection(
 @router.post(
     "/oauth/anthropic/start",
     status_code=201,
-    response_model=AnthropicOAuthStart,
+    response_model=PkceOAuthStart,
     response_description="The pending connection id and the authorize URL to open.",
 )
 async def start_anthropic_oauth(
@@ -640,40 +657,12 @@ async def start_anthropic_oauth(
     if the subscription-auth kill switch is on; 403 `forbidden` if the caller is
     not a tenant admin/owner or uses an API key instead of a session.
     """
-    if not body.tos_acknowledged:
-        raise api_error(
-            400, "tos_required",
-            "You must confirm you are connecting your own Claude account",
-        )
-    if p.tenant_id is None:
-        raise api_error(400, "validation_error", "A credential belongs to a tenant")
-    settings: Settings = request.app.state.settings
-    if settings.oauth_subscription_kill_switch:
-        raise api_error(400, "oauth_disabled", "Subscription auth is disabled")
-    verifier, challenge = gen_pkce()
-    state = secrets.token_urlsafe(24)
-    master = load_key_from_env()
-    # Stash the PKCE verifier + state (encrypted) in the connection's secret blob.
-    cid = await create_connection(
-        conn,
-        tenant_id=p.tenant_id,
-        provider="anthropic",
-        device_code=json.dumps({"code_verifier": verifier, "state": state}),
-        expires_in=600,
-        master_key=master,
+    return await _start_pkce(
+        "anthropic", "Claude", body, request, p, conn,
+        lambda settings, state, challenge: anthropic_oauth.build_authorize_url(
+            settings, state=state, code_challenge=challenge
+        ),
     )
-    authorize_url = build_authorize_url(settings, state=state, code_challenge=challenge)
-    await audit(
-        conn,
-        actor_type=actor_type_for(p),
-        actor_id=p.user_id,
-        action="credential.oauth_start",
-        target_type="credential",
-        target_id="anthropic",
-        details={"connection_id": cid, "tos_acknowledged": body.tos_acknowledged},
-    )
-    await conn.commit()
-    return {"connection_id": cid, "authorize_url": authorize_url}
 
 
 @router.post(
@@ -704,36 +693,162 @@ async def complete_anthropic_oauth(
     on; 403 `forbidden` if the caller is not a tenant admin/owner or uses an API
     key instead of a session.
     """
+    # The pasted code may arrive as "<code>#<state>".
+    code, _, state = body.code.strip().partition("#")
+    return await _complete_pkce(
+        "anthropic", "Anthropic", body.connection_id, code, state, request, p, conn,
+        lambda settings, blob: anthropic_oauth.exchange_code(
+            settings, code=code, code_verifier=blob["code_verifier"], state=blob["state"]
+        ),
+    )
+
+
+def _require_antigravity(request: Request) -> None:
+    if not antigravity_oauth.is_configured(request.app.state.settings):
+        raise api_error(
+            400, "oauth_not_configured",
+            "Antigravity sign-in is not configured on this deployment",
+        )
+
+
+@router.post(
+    "/oauth/antigravity/start",
+    status_code=201,
+    response_model=PkceOAuthStart,
+    response_description="The pending connection id and the authorize URL to open.",
+)
+async def start_antigravity_oauth(
+    body: StartOAuth,
+    request: Request,
+    p: Principal = Depends(require_session_admin),
+    conn: AsyncSession = Depends(_session),
+) -> dict:  # type: ignore[type-arg]
+    """Start the Antigravity (Google subscription) OAuth PKCE flow.
+
+    Works like `/oauth/anthropic/start`: the user opens `authorize_url`, then the
+    pasted code is submitted to `/oauth/antigravity/complete`.
+
+    Errors: the same as `/oauth/anthropic/start`, plus 400 `oauth_not_configured`
+    if the deployment has no Antigravity client secret.
+    """
+    _require_antigravity(request)
+    return await _start_pkce(
+        "antigravity", "Google", body, request, p, conn,
+        lambda settings, state, challenge: antigravity_oauth.build_authorize_url(
+            settings, state=state, code_challenge=challenge
+        ),
+    )
+
+
+@router.post(
+    "/oauth/antigravity/complete",
+    response_model=OAuthCompleteResult,
+    response_description="The connection's final status, credential id, and any error.",
+)
+async def complete_antigravity_oauth(
+    body: CompleteOAuth,
+    request: Request,
+    p: Principal = Depends(require_session_admin),
+    conn: AsyncSession = Depends(_session),
+) -> dict:  # type: ignore[type-arg]
+    """Complete the Antigravity OAuth flow by exchanging the pasted code.
+
+    Works like `/oauth/anthropic/complete`. `code` may also be the full callback
+    URL.
+
+    Errors: the same as `/oauth/anthropic/complete`, plus 400
+    `oauth_not_configured` if the deployment has no Antigravity client secret.
+    """
+    _require_antigravity(request)
+    code, state = antigravity_oauth.split_pasted_code(body.code)
+    return await _complete_pkce(
+        "antigravity", "Antigravity", body.connection_id, code, state, request, p, conn,
+        lambda settings, blob: antigravity_oauth.exchange_code(
+            settings, code=code, code_verifier=blob["code_verifier"]
+        ),
+    )
+
+
+async def _start_pkce(
+    provider: str,
+    account_label: str,
+    body: StartOAuth,
+    request: Request,
+    p: Principal,
+    conn: AsyncSession,
+    authorize_url_for: Callable[[Settings, str, str], str],
+) -> dict[str, Any]:
+    if not body.tos_acknowledged:
+        raise api_error(
+            400, "tos_required",
+            f"You must confirm you are connecting your own {account_label} account",
+        )
+    if p.tenant_id is None:
+        raise api_error(400, "validation_error", "A credential belongs to a tenant")
+    settings: Settings = request.app.state.settings
+    if settings.oauth_subscription_kill_switch:
+        raise api_error(400, "oauth_disabled", "Subscription auth is disabled")
+    verifier, challenge = gen_pkce()
+    state = secrets.token_urlsafe(24)
+    # Stash the PKCE verifier + state (encrypted) in the connection's secret blob.
+    cid = await create_connection(
+        conn,
+        tenant_id=p.tenant_id,
+        provider=provider,
+        device_code=json.dumps({"code_verifier": verifier, "state": state}),
+        expires_in=600,
+        master_key=load_key_from_env(),
+    )
+    await audit(
+        conn,
+        actor_type=actor_type_for(p),
+        actor_id=p.user_id,
+        action="credential.oauth_start",
+        target_type="credential",
+        target_id=provider,
+        details={"connection_id": cid, "tos_acknowledged": body.tos_acknowledged},
+    )
+    await conn.commit()
+    return {"connection_id": cid, "authorize_url": authorize_url_for(settings, state, challenge)}
+
+
+async def _complete_pkce(
+    provider: str,
+    provider_label: str,
+    connection_id: str,
+    code: str,
+    pasted_state: str,
+    request: Request,
+    p: Principal,
+    conn: AsyncSession,
+    exchange: Callable[[Settings, dict[str, str]], Awaitable[dict[str, Any]]],
+) -> dict[str, Any]:
     settings: Settings = request.app.state.settings
     if settings.oauth_subscription_kill_switch:
         raise api_error(400, "oauth_disabled", "Subscription auth is disabled")
     master = load_key_from_env()
-    row = await get_connection(conn, body.connection_id)
+    row = await get_connection(conn, connection_id)
     if not row or (not p.is_staff and row["tenant_id"] != p.tenant_id):
         raise api_error(404, "not_found", "Connection not found")
-    if row["provider"] != "anthropic":
-        raise api_error(400, "wrong_provider", "Not an Anthropic connection")
+    if row["provider"] != provider:
+        raise api_error(400, "wrong_provider", f"Not an {provider_label} connection")
     if row["status"] != "pending":
         raise api_error(400, "invalid_state", f"Connection already {row['status']}")
     blob = json.loads(decrypt_secret(row["device_code_ciphertext"], master))
-    # The pasted code may arrive as "<code>#<state>"; split and validate state.
-    auth_code, _, pasted_state = body.code.strip().partition("#")
-    # If the paste carried no "#state", skip the check — PKCE (code_verifier)
+    # If the paste carried no state, skip the check: PKCE (code_verifier)
     # already binds the exchange to this connection; state is a secondary guard.
     if pasted_state and pasted_state != blob["state"]:
         raise api_error(400, "state_mismatch", "Authorization state mismatch")
     bus = request.app.state.oauth_events
     try:
-        tokens = await exchange_code(
-            settings, code=auth_code, code_verifier=blob["code_verifier"], state=blob["state"]
-        )
+        tokens = await exchange(settings, blob)
     except DeviceFlowError as exc:
         await _finish_connection(conn, bus, row["id"], "failed", error=exc.code)
         await conn.commit()
         return {"connection_id": row["id"], "status": "failed",
                 "credential_id": None, "error": exc.code}
     cred_id = await _store_oauth_credential(
-        conn, tenant_id=row["tenant_id"], provider="anthropic",
+        conn, tenant_id=row["tenant_id"], provider=provider,
         tokens=tokens, master_key=master, now=datetime.now(UTC),
     )
     await _finish_connection(conn, bus, row["id"], "connected", credential_id=cred_id)
@@ -743,7 +858,7 @@ async def complete_anthropic_oauth(
         actor_id=p.user_id,
         action="credential.oauth_complete",
         target_type="credential",
-        target_id="anthropic",
+        target_id=provider,
         details={"connection_id": row["id"], "credential_id": cred_id},
     )
     await conn.commit()

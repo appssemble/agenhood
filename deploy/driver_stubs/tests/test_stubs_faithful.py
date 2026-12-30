@@ -208,3 +208,34 @@ def test_codex_app_server_threads_get_unique_ids(tmp_path):
     _, msgs = _app_server_session({}, str(tmp_path), reqs)
     ids = [m["result"]["thread"]["id"] for m in msgs]
     assert ids[0] != ids[1]
+
+
+from agentcore.drivers import antigravity as ag  # noqa: E402
+
+
+def _run_agy_stub(script, cwd):
+    proc = subprocess.run(
+        [os.path.join(STUBS, "agy")], input=ag.prompt_line(_script(script)),
+        capture_output=True, cwd=cwd,
+    )
+    return proc, [json.loads(ln) for ln in proc.stdout.splitlines()]
+
+
+def test_agy_success_parses_to_text_usage_and_conversation(tmp_path):
+    script = {"turns": [{"tool": "write_file", "input": {"path": "out.md", "content": "X"}},
+                        {"done": {"success": True, "output": "final"}}],
+              "usage": {"input_tokens": 6, "output_tokens": 2}}
+    proc, events = _run_agy_stub(script, str(tmp_path))
+    assert proc.returncode == 0, proc.stderr
+    assert [u for u in map(ag.step_usage, events) if u] == [(6, 2)]
+    assert all(ag.conversation_id(e) == "conv-stub" for e in events)
+    assert ag.result_error(events[-1]["result"]) is None
+    assert events[-1]["result"]["response"] == "final"
+    assert (tmp_path / "out.md").read_text() == "X"
+
+
+def test_agy_error_result(tmp_path):
+    script = {"turns": [{"done": {"success": False, "reason": "bad"}}]}
+    proc, events = _run_agy_stub(script, str(tmp_path))
+    assert proc.returncode != 0
+    assert ag.result_error(events[-1]["result"]) == "bad"

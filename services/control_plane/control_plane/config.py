@@ -140,6 +140,24 @@ class Settings:
         "https://console.anthropic.com/oauth/code/callback"
     )
     anthropic_oauth_scopes: str = "user:inference user:profile"
+    # --- Antigravity subscription (Google OAuth, PKCE) ---
+    # The client and scopes the `agy` CLI signs in with. Google rejects it
+    # without its client secret, so the provider is off until one is set.
+    antigravity_oauth_client_id: str = (
+        "1071006060591-tmhssin2h21lcre235vtolojh4g403ep.apps.googleusercontent.com"
+    )
+    antigravity_oauth_client_secret: str = ""
+    antigravity_oauth_authorize_url: str = "https://accounts.google.com/o/oauth2/auth"
+    antigravity_oauth_token_url: str = "https://oauth2.googleapis.com/token"
+    antigravity_oauth_redirect_uri: str = "https://antigravity.google/oauth-callback"
+    antigravity_oauth_scopes: str = (
+        "https://www.googleapis.com/auth/cloud-platform "
+        "https://www.googleapis.com/auth/userinfo.email "
+        "https://www.googleapis.com/auth/userinfo.profile "
+        "https://www.googleapis.com/auth/cclog "
+        "https://www.googleapis.com/auth/experimentsandconfigs "
+        "https://www.googleapis.com/auth/aicode openid"
+    )
 
     @staticmethod
     def from_env() -> Settings:
@@ -251,4 +269,16 @@ class Settings:
             anthropic_oauth_scopes=os.environ.get(
                 "ANTHROPIC_OAUTH_SCOPES", "user:inference user:profile"
             ),
+            antigravity_oauth_client_id=os.environ.get("ANTIGRAVITY_OAUTH_CLIENT_ID")
+                or Settings.antigravity_oauth_client_id,
+            antigravity_oauth_client_secret=os.environ.get("ANTIGRAVITY_OAUTH_CLIENT_SECRET")
+                or Settings.antigravity_oauth_client_secret,
+            antigravity_oauth_authorize_url=os.environ.get("ANTIGRAVITY_OAUTH_AUTHORIZE_URL")
+                or Settings.antigravity_oauth_authorize_url,
+            antigravity_oauth_token_url=os.environ.get("ANTIGRAVITY_OAUTH_TOKEN_URL")
+                or Settings.antigravity_oauth_token_url,
+            antigravity_oauth_redirect_uri=os.environ.get("ANTIGRAVITY_OAUTH_REDIRECT_URI")
+                or Settings.antigravity_oauth_redirect_uri,
+            antigravity_oauth_scopes=os.environ.get("ANTIGRAVITY_OAUTH_SCOPES")
+                or Settings.antigravity_oauth_scopes,
         )

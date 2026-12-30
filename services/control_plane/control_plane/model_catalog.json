@@ -1,6 +1,282 @@
 {
   "models": [
     {
+      "id": "antigravity/claude-opus-5-5-high",
+      "provider": "antigravity",
+      "label": "Claude Opus 5.5 (High)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/claude-opus-5-5-low",
+      "provider": "antigravity",
+      "label": "Claude Opus 5.5 (Low)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/claude-opus-5-5-medium",
+      "provider": "antigravity",
+      "label": "Claude Opus 5.5 (Medium)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/claude-sonnet-5-5-high",
+      "provider": "antigravity",
+      "label": "Claude Sonnet 5.5 (High)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/claude-sonnet-5-5-low",
+      "provider": "antigravity",
+      "label": "Claude Sonnet 5.5 (Low)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/claude-sonnet-5-5-medium",
+      "provider": "antigravity",
+      "label": "Claude Sonnet 5.5 (Medium)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-4-carbon-high",
+      "provider": "antigravity",
+      "label": "Gemini Carbon (High)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-4-carbon-low",
+      "provider": "antigravity",
+      "label": "Gemini Carbon (Low)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-4-carbon-medium",
+      "provider": "antigravity",
+      "label": "Gemini Carbon (Medium)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-4-hydrogen-high",
+      "provider": "antigravity",
+      "label": "Gemini Hydrogen (High)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-4-hydrogen-low",
+      "provider": "antigravity",
+      "label": "Gemini Hydrogen (Low)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-4-hydrogen-medium",
+      "provider": "antigravity",
+      "label": "Gemini Hydrogen (Medium)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-4-hydrogen-xhigh",
+      "provider": "antigravity",
+      "label": "Gemini Hydrogen (XHigh)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-4-neon-high",
+      "provider": "antigravity",
+      "label": "Gemini Neon (High)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-4-neon-low",
+      "provider": "antigravity",
+      "label": "Gemini Neon (Low)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-4-neon-medium",
+      "provider": "antigravity",
+      "label": "Gemini Neon (Medium)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-4-neon-xhigh",
+      "provider": "antigravity",
+      "label": "Gemini Neon (XHigh)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-helium-high",
+      "provider": "antigravity",
+      "label": "Gemini Helium (High)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-helium-low",
+      "provider": "antigravity",
+      "label": "Gemini Helium (Low)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-helium-medium",
+      "provider": "antigravity",
+      "label": "Gemini Helium (Medium)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-helium-xhigh",
+      "provider": "antigravity",
+      "label": "Gemini Helium (XHigh)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-pro-orchestrator",
+      "provider": "antigravity",
+      "label": "Orchestrator (Carbon)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
+      "id": "antigravity/gemini-pro-orchestrator-neon",
+      "provider": "antigravity",
+      "label": "Orchestrator (Neon)",
+      "category": "subscription",
+      "credentials": [
+        "antigravity_subscription"
+      ],
+      "drivers": [
+        "antigravity"
+      ]
+    },
+    {
       "id": "claude-fable-5",
       "provider": "anthropic",
       "label": "claude-fable-5",
