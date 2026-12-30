@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from agentcore import sandbox
+from agentcore import events, sandbox
 from agentcore.drivers.base import (
     DriverCapabilities,
     DriverTemplate,
@@ -27,6 +27,7 @@ from agentcore.drivers.base import (
 )
 from agentcore.drivers.cli_stream import classify_json_line
 from agentcore.drivers.mcp_config import render_antigravity_mcp_json
+from agentcore.drivers.progress import with_step_instructions
 from agentcore.drivers.session_state import read_session_state, write_session_state
 from agentcore.drivers.skills_md import write_skills
 from agentcore.models import (
@@ -137,6 +138,36 @@ def _section(event: dict[str, Any], kind: str) -> dict[str, Any]:
     """The payload of an event of this kind, else an empty dict."""
     section = event.get(kind) if event.get("event") == kind else None
     return section if isinstance(section, dict) else {}
+
+
+class StepNarration:
+    """Separates the text written before tool calls from the final answer.
+
+    ``agy`` joins both in its ``result`` event.
+    """
+
+    def __init__(self) -> None:
+        self._conversation_id: str | None = None
+        self._text = ""
+
+    @property
+    def answer(self) -> str:
+        """The text written since the last tool call."""
+        return self._text.strip()
+
+    def feed(self, event: dict[str, Any]) -> str | None:
+        """The progress line this event completes, else None."""
+        cid = conversation_id(event)
+        self._conversation_id = self._conversation_id or cid
+        step = _section(event, "step_update")
+        if cid != self._conversation_id:
+            return None
+        if step.get("step_type") == "agent_response":
+            self._text += step.get("text_delta") or ""
+        elif step.get("step_type") == "tool":
+            line, self._text = self.answer, ""
+            return line or None
+        return None
 
 
 def step_usage(event: dict[str, Any]) -> tuple[int, int] | None:
@@ -260,6 +291,7 @@ class AntigravityDriver:
                 env=build_env(sandbox.build_child_env(env), home=home),
                 workspace=workspace, prompt=prompt, timeout_seconds=timeout_seconds,
                 structured=schema is not None, latest_id=latest_id, emit=emit, cancel=cancel,
+                narration=StepNarration() if config.progress_updates else None,
             )
 
         schema = task.output.json_schema if task.output.type == "structured" else None
@@ -295,7 +327,11 @@ class AntigravityDriver:
     ) -> None:
         sandbox.makedirs_agent(home, mode=0o700)
         write_login(home, access_token=credential, expires_ms=credential_meta.get("expires_ms"))
-        write_system_prompt(home, config.system_prompt)
+        write_system_prompt(
+            home,
+            with_step_instructions(config.system_prompt)
+            if config.progress_updates else config.system_prompt,
+        )
         # Skills and MCP are extras: a failure must not change the task outcome.
         try:
             sandbox.makedirs_agent(skills_dir(home))
@@ -328,6 +364,7 @@ class AntigravityDriver:
         latest_id: dict[str, str | None],
         emit: EmitFn,
         cancel: asyncio.Event,
+        narration: StepNarration | None = None,
     ) -> TaskResult:
         try:
             proc = await sandbox.spawn_untrusted(
@@ -382,6 +419,9 @@ class AntigravityDriver:
                     await emit("antigravity_stdout", {"line": value})
                 if kind != "event" or not isinstance(value, dict):
                     continue
+                step = narration.feed(value) if narration else None
+                if step:
+                    await emit("progress", events.progress(step))
                 await emit("antigravity_event", {"raw": value})
                 latest_id["id"] = conversation_id(value) or latest_id["id"]
                 usage = step_usage(value)
@@ -404,7 +444,7 @@ class AntigravityDriver:
         if result is None:
             return await _fail(emit, "antigravity_error", "agy ended without a result")
 
-        output: Any = result.get("response") or ""
+        output: Any = (narration.answer if narration else "") or result.get("response") or ""
         if structured:
             # run_structured_attempts validates this and emits the terminal event.
             native = result.get("structured_output")

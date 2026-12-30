@@ -32,7 +32,7 @@ EFFORT_DRIVERS = {"opencode", "claude-code", "codex"}
 REASONING_SUMMARY_DRIVERS = {"codex"}
 
 # Drivers that can narrate progress as `progress` events (AgentConfig.progress_updates).
-PROGRESS_UPDATES_DRIVERS = {"codex", "claude-code"}
+PROGRESS_UPDATES_DRIVERS = {"codex", "claude-code", "antigravity"}
 
 # Drivers whose CLI can ask for a faster serving tier (AgentConfig.speed).
 SPEED_DRIVERS = {"codex", "claude-code"}

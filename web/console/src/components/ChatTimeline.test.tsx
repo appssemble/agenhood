@@ -603,6 +603,19 @@ describe("progress updates", () => {
     expect(buildItems([envelope(null, { total: 3 })])).toEqual([]);
   });
 
+  it("shows an antigravity reply once when it is also a progress event", () => {
+    const step = (seq: number, fields: Record<string, unknown>) =>
+      evt(seq, "antigravity_event", { raw: { event: "step_update", step_update: { conversation_id: "c", ...fields } } });
+    const items = buildItems([
+      step(1, { step_index: 1, state: "ACTIVE", step_type: "agent_response", text_delta: "Vou ler" }),
+      step(2, { step_index: 1, state: "DONE", step_type: "agent_response", text_delta: " o ficheiro.\n" }),
+      evt(3, "progress", { text: "Vou ler o ficheiro." }),
+      step(4, { step_index: 2, state: "DONE", step_type: "tool", tool_name: "read_file" }),
+      step(5, { step_index: 3, state: "DONE", step_type: "agent_response", text_delta: "Feito." }),
+    ]);
+    expect(items.map((i) => i.kind)).toEqual(["progress", "tool", "message"]);
+  });
+
   it("keeps a codex message that only looks like JSON", () => {
     const items = buildItems([evt(1, "codex_event", { raw: { type: "item.completed", item: { type: "agent_message", text: '{"total":3}' } } })]);
     expect(items[0]).toMatchObject({ kind: "message", text: '{"total":3}' });

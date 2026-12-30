@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from agentcore.drivers.antigravity import AntigravityDriver
+from agentcore.drivers.progress import with_step_instructions
 from agentcore.drivers.session_state import read_session_state, write_session_state
 from agentcore.models import (
     AgentConfig,
@@ -160,3 +161,89 @@ async def test_structured_retry_resumes_the_conversation(spawn, tmp_path):
     assert result.success and result.output == {"x": "y"}
     argv = spawn.calls[1]["argv"]
     assert argv[argv.index("--conversation") + 1] == "c7"
+
+
+def reply_line(step, text, state="ACTIVE", conversation="c1"):
+    return json.dumps({"event": "step_update", "step_update": {
+        "conversation_id": conversation, "step_index": step, "state": state,
+        "step_type": "agent_response", "text_delta": text}}) + "\n"
+
+
+def tool_line(step, state="ACTIVE", conversation="c1"):
+    return json.dumps({"event": "step_update", "step_update": {
+        "conversation_id": conversation, "step_index": step, "state": state,
+        "step_type": "tool", "tool_name": "read_file"}}) + "\n"
+
+
+NARRATED = [
+    reply_line(1, "Citesc a"), reply_line(1, " doua listă."), reply_line(1, "\n", "DONE"),
+    tool_line(2), tool_line(2, "DONE"),
+    reply_line(3, "Totalul este 17."), reply_line(3, "\n", "DONE"),
+    result_line(response="Citesc a doua listă.\nTotalul este 17.\n"),
+]
+
+
+def progress_cfg(on=True, prompt="be brief"):
+    return AgentConfig(driver="antigravity", model="m", system_prompt=prompt, progress_updates=on)
+
+
+def progress(events):
+    return [p["text"] for t, p in events if t == "progress"]
+
+
+async def test_text_before_a_tool_is_progress_and_left_out_of_the_answer(spawn, tmp_path):
+    spawn.queue.append(FakeProc(NARRATED))
+    events = []
+    result = await run(tmp_path, events=events, config=progress_cfg())
+    assert progress(events) == ["Citesc a doua listă."]
+    assert result.output == "Totalul este 17."
+    completed = [p for t, p in events if t == "status_change" and p["to"] == "completed"]
+    assert completed[0]["result"]["output"] == "Totalul este 17."
+
+
+async def test_step_instructions_follow_the_system_prompt_only_when_on(spawn, tmp_path):
+    for on in (True, False):
+        spawn.queue.append(FakeProc([result_line()]))
+        await run(tmp_path, config=progress_cfg(on))
+        expected = with_step_instructions("be brief") if on else "be brief"
+        assert (gemini(tmp_path) / "GEMINI.md").read_text() == expected
+
+
+async def test_progress_off_keeps_agys_own_answer(spawn, tmp_path):
+    spawn.queue.append(FakeProc(NARRATED))
+    events = []
+    result = await run(tmp_path, events=events, config=progress_cfg(False))
+    assert progress(events) == []
+    assert result.output == "Citesc a doua listă.\nTotalul este 17.\n"
+
+
+async def test_another_conversations_steps_are_not_progress_or_answer(spawn, tmp_path):
+    spawn.queue.append(FakeProc([
+        json.dumps({"event": "init", "conversation_id": "c1", "init": {}}) + "\n",
+        reply_line(1, "inner", conversation="c2"), tool_line(2, conversation="c2"),
+        reply_line(1, "Feito."), result_line(response="Feito."),
+    ]))
+    events = []
+    result = await run(tmp_path, events=events, config=progress_cfg())
+    assert progress(events) == []
+    assert result.output == "Feito."
+
+
+async def test_answer_falls_back_to_the_result_when_nothing_follows_the_last_tool(spawn, tmp_path):
+    spawn.queue.append(FakeProc([
+        reply_line(1, "A ler."), tool_line(2), tool_line(2, "DONE"), result_line(response="A ler."),
+    ]))
+    assert (await run(tmp_path, config=progress_cfg())).output == "A ler."
+
+
+async def test_text_attached_to_the_structured_answer_is_not_progress(spawn, tmp_path):
+    spawn.queue.append(FakeProc([
+        reply_line(1, "A ler."), tool_line(2), tool_line(2, "DONE"),
+        reply_line(3, 'A terminar.{"x":"y"}', "DONE"),
+        result_line(response='A ler.\nA terminar.{"x":"y"}', structured_output={"x": "y"}),
+    ]))
+    events = []
+    result = await run(tmp_path, events=events, config=progress_cfg(),
+                       task=TaskBody(prompt="p", output={"type": "structured", "schema": SCHEMA}))
+    assert progress(events) == ["A ler."]
+    assert result.output == {"x": "y"}

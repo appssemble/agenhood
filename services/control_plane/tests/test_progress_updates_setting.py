@@ -23,7 +23,7 @@ def _cfg(driver: str = "codex", progress_updates: bool = False) -> AgentConfig:
 
 
 def test_progress_updates_drivers():
-    assert PROGRESS_UPDATES_DRIVERS == {"codex", "claude-code"}
+    assert PROGRESS_UPDATES_DRIVERS == {"codex", "claude-code", "antigravity"}
 
 
 @pytest.mark.parametrize(("driver", "model"), [("codex", "gpt-6.2-sol"), ("claude-code", "opus")])
@@ -31,8 +31,9 @@ def test_progress_updates_accepted(driver, model):
     validate_config(AgentConfig(driver=driver, model=model, progress_updates=True), LIMITS)
 
 
-def test_task_override_accepted_for_claude_code():
-    assert apply_progress_updates_override(_cfg("claude-code"), True).progress_updates is True
+@pytest.mark.parametrize("driver", ["claude-code", "antigravity"])
+def test_task_override_accepted(driver):
+    assert apply_progress_updates_override(_cfg(driver), True).progress_updates is True
 
 
 def test_progress_updates_rejected_for_vanilla():

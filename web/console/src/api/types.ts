@@ -14,7 +14,7 @@ export const EFFORT_DRIVERS: string[] = ["opencode", "claude-code", "codex"];
 // Drivers that can emit reasoning summaries (mirror of the backend gate).
 export const REASONING_SUMMARY_DRIVERS: string[] = ["codex"];
 // Drivers that can narrate progress as `progress` events (mirror of the backend gate).
-export const PROGRESS_UPDATES_DRIVERS: string[] = ["codex", "claude-code"];
+export const PROGRESS_UPDATES_DRIVERS: string[] = ["codex", "claude-code", "antigravity"];
 // Drivers whose CLI can only add to its own system prompt (mirror of the backend gate).
 export const AUGMENT_ONLY_DRIVERS: string[] = ["antigravity"];
 export type Speed = "fast" | "ultrafast";

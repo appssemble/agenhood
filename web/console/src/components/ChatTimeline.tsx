@@ -298,6 +298,9 @@ export function buildItems(events: Event[]): Item[] {
         break; // folded into tool_call / cumulative counter (shown in the footer)
       case "progress": {
         const text = asText(p.text);
+        // agy's reply is already listed as a message.
+        const last = items[items.length - 1];
+        if (last?.kind === "message" && last.text.trim() === text) items.pop();
         if (text) items.push({ id, kind: "progress", text });
         break;
       }
