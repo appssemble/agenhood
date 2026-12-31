@@ -155,6 +155,7 @@ async def _redeem_authorization_code(
         "access_token": access,
         "refresh_token": refresh if isinstance(refresh, str) else "",
         "account_id": extract_account_id(id_token) or extract_account_id(access),
+        "account_key": extract_account_key(id_token) or extract_account_key(access),
         # codex's auth.json requires the id_token; opencode ignores it.
         "id_token": id_token if isinstance(id_token, str) else "",
         "expires_in": int(body.get("expires_in", 3600)),
@@ -197,6 +198,7 @@ async def refresh_access_token(settings: Settings, refresh_token: str) -> dict[s
         # A refresh may return a fresh id_token; "" if the endpoint omits it
         # (the caller then keeps the previously stored one).
         "id_token": body.get("id_token", "") if isinstance(body, dict) else "",
+        "account_key": extract_account_key(body.get("id_token") or ""),
         "expires_in": int(body.get("expires_in", 3600)),
     }
 
@@ -224,6 +226,12 @@ def extract_account_id(id_token: str) -> str | None:
         if isinstance(oid, str):
             return oid
     return None
+
+
+def extract_account_key(token: str) -> str | None:
+    """Identify the seat: people in one ChatGPT workspace share its account id."""
+    account_id, user = extract_account_id(token), _decode_jwt_payload(token).get("sub")
+    return f"{account_id}:{user}" if account_id and isinstance(user, str) and user else None
 
 
 def _decode_jwt_payload(token: str) -> dict[str, Any]:

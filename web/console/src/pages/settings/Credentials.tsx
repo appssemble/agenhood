@@ -5,15 +5,12 @@ import { api, ApiError } from "../../api/client";
 import { useToast } from "../../components/Toast";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Button } from "../../ui/Button";
-import { Pill } from "../../ui/Pill";
-import { Avatar } from "../../ui/Avatar";
 import { Field } from "../../ui/Field";
 import { Input } from "../../ui/inputs";
 import { Dropdown } from "../../ui/Dropdown";
 import { Icons } from "../../ui/Icon";
-import { EmptyRow } from "../../ui/EmptyState";
-import { formatDate } from "../../lib/format";
 import type { Credential, PasteCodeProvider } from "../../api/types";
+import { CredentialsTable } from "./CredentialsTable";
 import { PASTE_CODE_COPY, PasteCodeConnect } from "./PasteCodeConnect";
 
 export default function Credentials() {
@@ -33,6 +30,12 @@ export default function Credentials() {
   const providerOptions = (provData?.providers ?? [{ id: "anthropic", label: "Anthropic" }]).map(
     (p) => ({ value: p.id, label: p.label }),
   );
+  function providerLabel(id: string) {
+    const known = providerOptions.find((o) => o.value === id)?.label;
+    return known ?? id.charAt(0).toUpperCase() + id.slice(1);
+  }
+  const isReconnect = (credentialId: string | null) => creds.some((c) => c.id === credentialId);
+
   // Keep the selected provider valid as the catalog-driven list loads/changes.
   useEffect(() => {
     if (providerOptions.length && !providerOptions.some((o) => o.value === provider)) {
@@ -91,7 +94,7 @@ export default function Credentials() {
         provider: pasteProvider, connection_id: pasteConn.id, code: pasteCode.trim(),
       });
       if (r.status === "connected") {
-        toast.success(`${name} connected`);
+        toast.success(isReconnect(r.credential_id) ? `${name} account updated` : `${name} connected`);
         qc.invalidateQueries({ queryKey: keys.credentials });
         closePasteCode();
       } else {
@@ -127,7 +130,7 @@ export default function Credentials() {
           setConnStatus(s.status);
           clearInterval(timer);
           if (s.status === "connected") {
-            toast.success("ChatGPT connected");
+            toast.success(isReconnect(s.credential_id) ? "ChatGPT account updated" : "ChatGPT connected");
             qc.invalidateQueries({ queryKey: keys.credentials });
             closeChatGPT();
           } else {
@@ -174,7 +177,7 @@ export default function Credentials() {
             </span>
           </div>
           <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>
-            The provider keys tasks run with. Stored encrypted and never returned. We only show provider &amp; last-4.
+            Each task uses the first one that works. Stored encrypted.
           </div>
         </div>
         <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
@@ -355,79 +358,16 @@ export default function Credentials() {
         />
       )}
 
-      {/* Credentials table */}
-      <div className="card flush">
-        <div className="tbl-wrap">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>Provider</th>
-              <th>Method</th>
-              <th>Identifier</th>
-              <th>Status</th>
-              <th>Added by</th>
-              <th style={{ width: 110, textAlign: "right" }} />
-            </tr>
-          </thead>
-          <tbody>
-            {creds.map((c) => {
-              const isSub = c.auth_method === "oauth_subscription";
-              return (
-                <tr key={c.id}>
-                  <td style={{ fontWeight: 600, textTransform: "capitalize" }}>{c.provider}</td>
-                  <td>
-                    <Pill tone="info">{isSub ? "Subscription" : "API key"}</Pill>
-                  </td>
-                  <td>
-                    <span className="chip" style={{ fontSize: 11.5, padding: "4px 8px" }}>
-                      {isSub ? `acct …${c.account_tail ?? ""}` : `…${c.last4 ?? ""}`}
-                    </span>
-                  </td>
-                  <td>
-                    {c.status === "reauth_required" ? (
-                      <Pill tone="warn">
-                        <Icons.Warn w={12} /> Reauth required
-                      </Pill>
-                    ) : (
-                      <Pill tone="running">
-                        <span className="dot" /> Connected
-                      </Pill>
-                    )}
-                  </td>
-                  <td>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <Avatar name={c.created_by} size={24} />
-                      <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.3 }}>
-                        <span style={{ fontSize: 12.5 }}>{c.created_by}</span>
-                        <span className="id" style={{ fontSize: 11 }}>{formatDate(c.created_at)}</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td style={{ textAlign: "right" }}>
-                    <Button variant="danger" size="sm" onClick={() => setRemoving(c)}>
-                      Remove
-                    </Button>
-                  </td>
-                </tr>
-              );
-            })}
-            {creds.length === 0 && (
-              <EmptyRow
-                colSpan={6}
-                icon="Credentials"
-                title="No credentials yet"
-                description="Tasks will fail until you add an API key or connect a subscription."
-              />
-            )}
-          </tbody>
-        </table>
-        </div>
-      </div>
+      <CredentialsTable credentials={creds} providerLabel={providerLabel} onRemove={setRemoving} />
 
       <ConfirmDialog
         open={!!removing}
         title="Remove credential"
-        body="Future tasks needing this provider will fail until a new key is set."
+        body={
+          creds.some((c) => c.provider === removing?.provider && c.id !== removing.id)
+            ? "Tasks will use the next one in the list that they can."
+            : "Future tasks needing this provider will fail until a new key is set."
+        }
         confirmLabel="Remove"
         onConfirm={() => removing && onRemove(removing)}
         onCancel={() => setRemoving(null)}

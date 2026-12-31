@@ -181,6 +181,7 @@ export interface Credential {
   provider: string;
   auth_method: "api_key" | "oauth_subscription";
   status: "active" | "reauth_required";
+  label: string | null;
   last4: string | null;
   account_tail: string | null;
   expires_at: string | null;

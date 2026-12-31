@@ -103,5 +103,6 @@ def _tokens(resp: httpx.Response, op: str, *, fallback_refresh: str = "") -> dic
         # The driver does not need the id_token, so it is not stored.
         "id_token": "",
         "account_id": account_id if isinstance(account_id, str) else None,
+        "account_key": account_id if isinstance(account_id, str) else None,
         "expires_in": int(body.get("expires_in", 3600)),
     }

@@ -88,7 +88,8 @@ async def test_exchange_sends_secret_and_returns_tokens() -> None:
     assert form["grant_type"] == "authorization_code"
     assert form["client_secret"] == _SECRET and form["code_verifier"] == "v"
     assert out == {"access_token": "acc", "refresh_token": "ref", "id_token": "",
-                   "account_id": "10987", "expires_in": 3599}
+                   "account_id": "10987", "account_key": "10987",
+                   "expires_in": 3599}
 
 
 @respx.mock

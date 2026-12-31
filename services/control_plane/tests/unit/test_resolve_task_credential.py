@@ -202,3 +202,52 @@ async def test_other_subscriptions_keep_their_metadata(monkeypatch) -> None:
     _cred, _kind, meta, _used = await _resolve("openai", "codex", "gpt-6.2-sol", 1800)
     assert asked == [timedelta(0)]
     assert meta["refresh_token"] == "ref" and meta["account_id"] == "acct"
+
+
+# --- order of preference -----------------------------------------------------
+
+
+def _sub_row(cid: str) -> dict:
+    return {"id": cid, "provider": "anthropic", "auth_method": "oauth_subscription",
+            "status": "active"}
+
+
+async def _resolve_ordered(monkeypatch, rows: list[dict], *, reauth=(), short=()):
+    from control_plane.oauth_service import OAuthReauthRequired
+
+    async def fake(session, row, *, settings, master_key, now, min_lifetime):
+        if row["id"] in reauth:
+            raise OAuthReauthRequired()
+        lifetime = 60 if row["id"] in short else 7200
+        return {"access_token": row["id"], "refresh_token": "r", "account_id": "a",
+                "id_token": None, "expires_at": now + timedelta(seconds=lifetime)}
+
+    monkeypatch.setattr("control_plane.oauth_service.ensure_fresh_oauth", fake)
+    session = _oauth_session("anthropic")
+    session.rows_by_provider = {"anthropic": rows}
+    credential, kind, _meta, used = await resolve_task_credential(
+        session, settings=SETTINGS, tenant_id="ten_1",
+        config=AgentConfig(driver="claude-code", model="sonnet"), timeout_seconds=600,
+    )
+    assert kind == used
+    return credential
+
+
+async def test_first_credential_in_the_list_wins(monkeypatch) -> None:
+    key = _key_row("anthropic", "sk-ant-1")
+    assert await _resolve_ordered(monkeypatch, [key, _sub_row("s1")]) == "sk-ant-1"
+    assert await _resolve_ordered(monkeypatch, [_sub_row("s2"), _sub_row("s1"), key]) == "s2"
+
+
+async def test_moves_down_the_list_when_one_cannot_be_used(monkeypatch) -> None:
+    rows = [_sub_row("s1"), _sub_row("s2"), _key_row("anthropic", "sk-ant-1")]
+    assert await _resolve_ordered(monkeypatch, rows, reauth=["s1"]) == "s2"
+    assert await _resolve_ordered(monkeypatch, rows, short=["s1"]) == "s2"
+    assert await _resolve_ordered(monkeypatch, rows, reauth=["s1"], short=["s2"]) == "sk-ant-1"
+
+
+async def test_no_usable_credential_in_the_list_is_rejected(monkeypatch) -> None:
+    with pytest.raises(APIError) as exc:
+        await _resolve_ordered(monkeypatch, [_sub_row("s1"), _sub_row("s2")],
+                               reauth=["s1", "s2"])
+    assert exc.value.code == "no_credential"
