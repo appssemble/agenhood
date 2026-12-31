@@ -332,6 +332,8 @@ CONTRACTS: list[tuple[str, str, str, str]] = [
     ("GET",    "/v1/credentials",        "/v1/credentials",        "auth"),
     ("POST",   "/v1/credentials",        "/v1/credentials",        "auth"),
     ("DELETE", "/v1/credentials/{cid}",  "/v1/credentials/cred_x", "auth"),
+    ("PATCH",  "/v1/credentials/{cid}",  "/v1/credentials/cred_x", "auth"),
+    ("PUT",    "/v1/credentials/order",  "/v1/credentials/order",  "auth"),
     ("GET",    "/v1/credentials/_internal/decrypt/{cid}",
      "/v1/credentials/_internal/decrypt/cred_x", "auth"),
     ("POST",   "/v1/credentials/oauth/anthropic/complete",

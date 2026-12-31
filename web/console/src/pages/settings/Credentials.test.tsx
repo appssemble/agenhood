@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { server } from "../../test/server";
@@ -13,7 +13,7 @@ describe("Credentials", () => {
     ] })));
     renderWithProviders(<Credentials />);
     expect(await screen.findByText(/8f3a/)).toBeInTheDocument();
-    expect(screen.getAllByText("anthropic").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Anthropic").length).toBeGreaterThan(0);
   });
 
   it("sets a credential by POSTing provider + api_key", async () => {
@@ -89,5 +89,93 @@ describe("Credentials", () => {
     await userEvent.click(screen.getByRole("button", { name: /^Connect$/ }));
     await waitFor(() => expect(body).toEqual({ connection_id: "oac_1", code: "the-code" }));
     await waitFor(() => expect(screen.queryByLabelText("Authorization code")).not.toBeInTheDocument());
+  });
+
+  describe("order of preference", () => {
+    const cred = (id: string, over: object = {}) => ({
+      id, provider: "anthropic", auth_method: "oauth_subscription", status: "active", label: null,
+      last4: null, account_tail: id, expires_at: null, created_by: "Davis", created_at: "t", ...over,
+    });
+    const key = (id: string, over: object = {}) =>
+      cred(id, { auth_method: "api_key", last4: id, account_tail: null, ...over });
+
+    function setup(credentials: any[], reply?: () => Response) {
+      let current = credentials;
+      const orders: any[] = [];
+      server.use(http.get("/v1/credentials", () => HttpResponse.json({ credentials: current })));
+      server.use(http.put("/v1/credentials/order", async ({ request }) => {
+        const body: any = await request.json();
+        orders.push(body);
+        if (reply) return reply();
+        const moved = body.credential_ids.map((id: string) => current.find((c) => c.id === id));
+        current = [...moved, ...current.filter((c) => c.provider !== body.provider)];
+        return HttpResponse.json({ credentials: current });
+      }));
+      renderWithProviders(<Credentials />);
+      return orders;
+    }
+    const shown = () => screen.getAllByTestId("credential-row").map((r) => r.getAttribute("data-id"));
+
+    it("moves a credential up with the arrow and saves the provider's whole order", async () => {
+      const orders = setup([cred("sub1"), cred("sub2"), key("key1"), key("oa", { provider: "openai" })]);
+      const row = (await screen.findAllByTestId("credential-row"))[2];
+      await userEvent.click(within(row).getByRole("button", { name: "Move up" }));
+      await waitFor(() => expect(orders).toEqual([
+        { provider: "anthropic", credential_ids: ["sub1", "key1", "sub2"] },
+      ]));
+      expect(shown()).toEqual(["sub1", "key1", "sub2", "oa"]);
+    });
+
+    it("reorders by dragging, only inside one provider", async () => {
+      const orders = setup([cred("sub1"), key("key1"), cred("o1", { provider: "openai" }), key("o2", { provider: "openai" })]);
+      const rows = await screen.findAllByTestId("credential-row");
+      fireEvent.dragStart(rows[1]);
+      fireEvent.drop(rows[2]);
+      expect(orders).toEqual([]);
+      fireEvent.dragStart(rows[1]);
+      fireEvent.dragOver(rows[0]);
+      fireEvent.drop(rows[0]);
+      await waitFor(() => expect(orders).toEqual([
+        { provider: "anthropic", credential_ids: ["key1", "sub1"] },
+      ]));
+    });
+
+    it("puts the old order back when saving fails", async () => {
+      setup([cred("sub1"), key("key1")], () => HttpResponse.json(
+        { error: { code: "credentials_changed", message: "Reload and try again." } }, { status: 409 }));
+      await userEvent.click((await screen.findAllByRole("button", { name: "Move down" }))[0]);
+      expect(await screen.findByText("Reload and try again.")).toBeInTheDocument();
+      await waitFor(() => expect(shown()).toEqual(["sub1", "key1"]));
+    });
+
+    it("has nothing to order for a single credential", async () => {
+      setup([key("key1")]);
+      await screen.findByTestId("credential-row");
+      expect(screen.queryByRole("button", { name: /Move/ })).not.toBeInTheDocument();
+    });
+
+    it("explains which agents follow the order", async () => {
+      setup([cred("sub1"), key("key1")]);
+      expect(await screen.findByText(/Claude Code uses the first one that works/)).toBeInTheDocument();
+    });
+
+    it("renames a subscription", async () => {
+      setup([cred("sub1")]);
+      let body: any = null;
+      server.use(http.patch("/v1/credentials/sub1", async ({ request }) => {
+        body = await request.json();
+        return HttpResponse.json(cred("sub1", { label: body.label }));
+      }));
+      await userEvent.click(await screen.findByRole("button", { name: "Rename" }));
+      await userEvent.type(screen.getByLabelText("Credential name"), "Team plan{Enter}");
+      await waitFor(() => expect(body).toEqual({ label: "Team plan" }));
+      await waitFor(() => expect(screen.queryByLabelText("Credential name")).not.toBeInTheDocument());
+    });
+
+    it("does not warn about failing tasks when another credential remains", async () => {
+      setup([cred("sub1"), key("key1")]);
+      await userEvent.click((await screen.findAllByRole("button", { name: "Remove" }))[0]);
+      expect(await screen.findByText(/Tasks will use the next one in the list/)).toBeInTheDocument();
+    });
   });
 });

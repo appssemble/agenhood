@@ -21,6 +21,7 @@ from control_plane.credentials_service import (
     build_oauth_credential_row,
     decrypt_oauth_row,
     oauth_metadata_blob,
+    store_subscription,
 )
 from control_plane.ids_compat import new_id
 from control_plane.openai_oauth import (
@@ -169,19 +170,11 @@ async def _store_oauth_credential(
         token_expires_at=now + timedelta(seconds=int(tokens["expires_in"])),
         account_id=tokens.get("account_id"),
         id_token=tokens.get("id_token"),
+        account_key=tokens.get("account_key"),
         created_by=None,
         master_key=master_key,
     )
-    # Upsert scoped by (tenant, provider, auth_method) so it coexists with an api_key.
-    await db.execute(
-        sa.delete(t.credentials).where(
-            t.credentials.c.tenant_id == tenant_id,
-            t.credentials.c.provider == provider,
-            t.credentials.c.auth_method == "oauth_subscription",
-        )
-    )
-    await db.execute(sa.insert(t.credentials).values(**row))
-    return str(row["id"])
+    return await store_subscription(db, row)
 
 
 class OAuthReauthRequired(Exception):
@@ -268,6 +261,7 @@ async def ensure_fresh_oauth(
                 id_token=new_id_token,
                 master_key=master_key,
             ),
+            account_key=locked["account_key"] or tokens.get("account_key"),
             status="active",
             updated_at=now,
         )

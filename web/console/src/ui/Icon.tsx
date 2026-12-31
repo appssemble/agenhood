@@ -44,6 +44,8 @@ export const ArrowLeft = (p: IcoProps) => <Ico {...p}><path d="M19 12H5"/><polyl
 export const ArrowDown = (p: IcoProps) => <Ico {...p}><polyline points="6 9 12 15 18 9"/></Ico>;
 export const ArrowUp = (p: IcoProps) => <Ico {...p}><polyline points="6 15 12 9 18 15"/></Ico>;
 export const ArrowRight = (p: IcoProps) => <Ico {...p}><polyline points="9 6 15 12 9 18"/></Ico>;
+// Grip — drag handle for reorderable rows.
+export const Grip = (p: IcoProps) => <Ico sw={3} {...p}><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/></Ico>;
 export const Refresh = (p: IcoProps) => <Ico {...p}><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></Ico>;
 // History — clock with a counter-clockwise rewind arrow (past tasks / activity).
 export const History = (p: IcoProps) => <Ico {...p}><path d="M3 12a9 9 0 1 0 9-9 9.7 9.7 0 0 0-6.7 2.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></Ico>;
@@ -115,6 +117,7 @@ export const Icons = {
   ArrowDown,
   ArrowUp,
   ArrowRight,
+  Grip,
   Refresh,
   History,
   Clock,

@@ -3,6 +3,10 @@ from __future__ import annotations
 import base64
 from datetime import UTC, datetime
 
+import sqlalchemy as sa
+from sqlalchemy.ext.asyncio import AsyncSession
+
+import control_plane.tables as t
 from agentcore.llm.router import OPENAI_MODEL_PREFIXES
 from control_plane.auth.crypto import decrypt_secret, encrypt_secret
 from control_plane.ids_compat import new_id
@@ -124,6 +128,7 @@ def build_oauth_credential_row(
     created_by: str | None,
     master_key: bytes,
     id_token: str | None = None,
+    account_key: str | None = None,
 ) -> dict:  # type: ignore[type-arg]
     now = datetime.now(UTC)
     return {
@@ -139,6 +144,7 @@ def build_oauth_credential_row(
         "oauth_metadata": oauth_metadata_blob(
             account_id=account_id, id_token=id_token, master_key=master_key
         ),
+        "account_key": account_key,
         "status": "active",
         "created_by": created_by,
         "created_at": now,
@@ -159,3 +165,77 @@ def decrypt_oauth_row(row: dict, master_key: bytes) -> dict:  # type: ignore[typ
         "id_token": id_token,
         "token_expires_at": row["token_expires_at"],
     }
+
+
+async def ordered_credentials(
+    db: AsyncSession, tenant_id: str, provider: str
+) -> list[dict]:  # type: ignore[type-arg]
+    """The provider's credentials, preferred first."""
+    c = t.credentials.c
+    rows = await db.execute(
+        sa.select(t.credentials)
+        .where(c.tenant_id == tenant_id, c.provider == provider)
+        .order_by(c.priority, c.created_at)
+    )
+    return [dict(r) for r in rows.mappings().all()]
+
+
+async def save_order(db: AsyncSession, credential_ids: list[str]) -> None:
+    for priority, cid in enumerate(credential_ids):
+        await db.execute(
+            sa.update(t.credentials).where(t.credentials.c.id == cid).values(priority=priority)
+        )
+
+
+async def store_api_key(db: AsyncSession, row: dict) -> None:  # type: ignore[type-arg]
+    """Replace the provider's API key in its place, or add it last."""
+    existing = await ordered_credentials(db, row["tenant_id"], row["provider"])
+    old = next((r for r in existing if r["auth_method"] == "api_key"), None)
+    if old is not None:
+        await db.execute(sa.delete(t.credentials).where(t.credentials.c.id == old["id"]))
+        row = {**row, "label": old["label"]}
+    await db.execute(sa.insert(t.credentials).values(**row))
+    ids = [r["id"] for r in existing]
+    if old is None:
+        ids.append(row["id"])
+    else:
+        ids[ids.index(old["id"])] = row["id"]
+    await save_order(db, ids)
+
+
+async def store_subscription(db: AsyncSession, row: dict) -> str:  # type: ignore[type-arg]
+    """Update the account's subscription in place, or add it after the others.
+
+    Returns the stored credential's id. A first subscription goes before the API key.
+    """
+    existing = await ordered_credentials(db, row["tenant_id"], row["provider"])
+    subs = [r for r in existing if r["auth_method"] == "oauth_subscription"]
+    known = _same_account(subs, row)
+    if known is not None:
+        kept = {"id", "created_by", "created_at"}
+        values = {k: v for k, v in row.items() if k not in kept}
+        values["account_key"] = row["account_key"] or known["account_key"]
+        await db.execute(
+            sa.update(t.credentials).where(t.credentials.c.id == known["id"]).values(**values)
+        )
+        return str(known["id"])
+    await db.execute(sa.insert(t.credentials).values(**row))
+    ids = [r["id"] for r in existing]
+    ids.insert(ids.index(subs[-1]["id"]) + 1 if subs else 0, row["id"])
+    await save_order(db, ids)
+    return str(row["id"])
+
+
+def _same_account(subs: list[dict], row: dict) -> dict | None:  # type: ignore[type-arg]
+    key = row["account_key"]
+    if key is not None:
+        exact = next((r for r in subs if r["account_key"] == key), None)
+        if exact is not None:
+            return exact
+        # Rows stored without a key can only be compared by account id.
+        subs = [r for r in subs if r["account_key"] is None]
+
+    def account_id(r: dict) -> str | None:  # type: ignore[type-arg]
+        return (r["oauth_metadata"] or {}).get("account_id")
+
+    return next((r for r in subs if account_id(r) == account_id(row)), None)

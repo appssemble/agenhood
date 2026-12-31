@@ -101,15 +101,25 @@ def _tokens(resp: httpx.Response, op: str, *, fallback_refresh: str = "") -> dic
         # Anthropic has no id_token; ensure_fresh_oauth keeps the stored account_id.
         "id_token": "",
         "account_id": _account_id(body),
+        "account_key": _account_key(body),
         "expires_in": int(body.get("expires_in", 28800)),
     }
 
 
 def _account_id(body: dict[str, Any]) -> str | None:
-    for key in ("account", "organization"):
-        obj = body.get(key)
-        if isinstance(obj, dict):
-            v = obj.get("uuid") or obj.get("id")
-            if isinstance(v, str) and v:
-                return v
+    return _uuid(body, "account") or _uuid(body, "organization")
+
+
+def _account_key(body: dict[str, Any]) -> str | None:
+    """Identify the plan: one login can hold a personal and a team subscription."""
+    account, organization = _uuid(body, "account"), _uuid(body, "organization")
+    return f"{account}:{organization}" if account and organization else None
+
+
+def _uuid(body: dict[str, Any], key: str) -> str | None:
+    obj = body.get(key)
+    if isinstance(obj, dict):
+        v = obj.get("uuid") or obj.get("id")
+        if isinstance(v, str) and v:
+            return v
     return None

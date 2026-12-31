@@ -361,6 +361,39 @@ export function useSetCredential() {
   });
 }
 
+type CredentialList = { credentials: Credential[] };
+
+export function useSetCredentialOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (b: { provider: string; credential_ids: string[] }) =>
+      api.put<CredentialList>("/v1/credentials/order", b),
+    onMutate: async ({ provider, credential_ids }) => {
+      await qc.cancelQueries({ queryKey: keys.credentials });
+      const prev = qc.getQueryData<CredentialList>(keys.credentials);
+      if (prev) {
+        const rank = (c: Credential) => credential_ids.indexOf(c.id);
+        const ordered = prev.credentials.filter((c) => c.provider === provider).sort((a, b) => rank(a) - rank(b));
+        qc.setQueryData<CredentialList>(keys.credentials, {
+          credentials: prev.credentials.map((c) => (c.provider === provider ? ordered.shift()! : c)),
+        });
+      }
+      return { prev };
+    },
+    onError: (_e, _v, ctx) => { if (ctx?.prev) qc.setQueryData(keys.credentials, ctx.prev); },
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.credentials }),
+  });
+}
+
+export function useRenameCredential() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, label }: { id: string; label: string | null }) =>
+      api.patch<Credential>(`/v1/credentials/${id}`, { label }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.credentials }),
+  });
+}
+
 export const useCredentialProviders = () =>
   useQuery({
     queryKey: ["credential-providers"] as const,

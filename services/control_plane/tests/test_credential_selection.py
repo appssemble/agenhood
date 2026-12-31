@@ -1,66 +1,34 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
-
-from control_plane.routers.tasks import pick_provider_credential
+from control_plane.routers.tasks import usable_credentials
 
 
-def _row(auth_method: str, status: str = "active", ttl_seconds: int = 7200):
-    return {
-        "id": f"cred_{auth_method}",
-        "auth_method": auth_method,
-        "status": status,
-        "token_expires_at": datetime.now(UTC) + timedelta(seconds=ttl_seconds),
-    }
+def _row(auth_method: str, status: str = "active", cid: str | None = None):
+    return {"id": cid or auth_method, "auth_method": auth_method, "status": status}
 
 
-def test_prefers_active_oauth() -> None:
-    rows = [_row("api_key"), _row("oauth_subscription")]
-    assert pick_provider_credential(rows, kill_switch=False) == "oauth_subscription"
+def _ids(rows, **kwargs):
+    return [r["id"] for r in usable_credentials(rows, **{"kill_switch": False, **kwargs})]
 
 
-def test_oauth_chosen_even_when_stored_token_is_stale() -> None:
-    # The stored access token is expired, but the credential is active and has a
-    # refresh token, so the picker still selects it — ensure_fresh_oauth refreshes
-    # it and the long-task TTL rule is enforced on the fresh token in the submit
-    # path. (Regression: previously this fell back / failed with "no usable
-    # credential" when only a stale subscription existed.)
-    rows = [_row("oauth_subscription", ttl_seconds=-3600)]
-    assert pick_provider_credential(rows, kill_switch=False) == "oauth_subscription"
+KEY, SUB = _row("api_key"), _row("oauth_subscription")
 
 
-def test_falls_back_when_oauth_reauth_required() -> None:
-    rows = [_row("api_key"), _row("oauth_subscription", status="reauth_required")]
-    assert pick_provider_credential(rows, kill_switch=False) == "api_key"
+def test_keeps_the_tenants_order() -> None:
+    assert _ids([SUB, KEY]) == ["oauth_subscription", "api_key"]
+    assert _ids([KEY, SUB]) == ["api_key", "oauth_subscription"]
 
 
-def test_kill_switch_skips_oauth() -> None:
-    rows = [_row("api_key"), _row("oauth_subscription")]
-    assert pick_provider_credential(rows, kill_switch=True) == "api_key"
+def test_skips_a_subscription_that_needs_a_new_sign_in() -> None:
+    stale = _row("oauth_subscription", status="reauth_required", cid="stale")
+    assert _ids([stale, SUB, KEY]) == ["oauth_subscription", "api_key"]
 
 
-def test_kill_switch_with_only_oauth_is_unusable() -> None:
-    rows = [_row("oauth_subscription")]
-    assert pick_provider_credential(rows, kill_switch=True) is None
+def test_kill_switch_skips_every_subscription() -> None:
+    assert _ids([SUB, KEY], kill_switch=True) == ["api_key"]
+    assert _ids([SUB], kill_switch=True) == []
 
 
-def test_returns_none_when_nothing_usable() -> None:
-    rows = [_row("oauth_subscription", status="reauth_required")]
-    assert pick_provider_credential(rows, kill_switch=False) is None
-
-
-def test_subscription_skipped_when_driver_cannot_use_it() -> None:
-    # e.g. opencode/vanilla + an anthropic subscription: the driver can't consume
-    # it, so the picker falls back to an API key rather than handing over a token
-    # the driver will reject (which previously surfaced as a 500).
-    rows = [_row("api_key"), _row("oauth_subscription")]
-    assert pick_provider_credential(
-        rows, kill_switch=False, subscription_usable=False
-    ) == "api_key"
-
-
-def test_subscription_unusable_and_no_api_key_returns_none() -> None:
-    rows = [_row("oauth_subscription")]
-    assert pick_provider_credential(
-        rows, kill_switch=False, subscription_usable=False
-    ) is None
+def test_skips_subscriptions_the_driver_cannot_use() -> None:
+    assert _ids([SUB, KEY], subscription_usable=False) == ["api_key"]
+    assert _ids([SUB], subscription_usable=False) == []

@@ -9,7 +9,7 @@ from typing import Annotated, Any
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Path, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import control_plane.tables as t
@@ -23,7 +23,13 @@ from control_plane.auth.principal import (
     require_session_admin,
 )
 from control_plane.config import Settings
-from control_plane.credentials_service import build_credential_row, credential_provider_for
+from control_plane.credentials_service import (
+    build_credential_row,
+    credential_provider_for,
+    ordered_credentials,
+    save_order,
+    store_api_key,
+)
 from control_plane.errors import api_error
 from control_plane.oauth_service import (
     _finish_connection,
@@ -66,6 +72,21 @@ class SetCredential(BaseModel):
     ]
 
 
+class RenameCredential(BaseModel):
+    label: Annotated[
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] | None,
+        Field(description="Name shown for the credential. Null or empty removes it."),
+    ]
+
+
+class CredentialOrder(BaseModel):
+    provider: Annotated[str, Field(description="Provider whose credentials are ordered.")]
+    credential_ids: Annotated[
+        list[str],
+        Field(description="Every credential id of the provider, preferred first."),
+    ]
+
+
 class StartOAuth(BaseModel):
     tos_acknowledged: Annotated[
         bool,
@@ -100,6 +121,9 @@ class CredentialView(BaseModel):
     provider: Annotated[
         str, Field(description="Provider the credential is for (e.g. `anthropic`, `openai`).")
     ]
+    label: Annotated[
+        str | None, Field(description="Name given to the credential, or null.")
+    ]
     auth_method: Annotated[
         str,
         Field(description="How the credential authenticates: `api_key` or `oauth_subscription`."),
@@ -133,7 +157,12 @@ class CredentialList(BaseModel):
 
     credentials: Annotated[
         list[CredentialView],
-        Field(description="The tenant's stored credentials (no secrets)."),
+        Field(
+            description=(
+                "The tenant's stored credentials (no secrets), grouped by provider in "
+                "order of preference."
+            )
+        ),
     ]
 
 
@@ -252,11 +281,18 @@ async def list_credentials(
     Errors: 403 `forbidden` if the caller is not a tenant admin/owner or
     authenticates with an API key instead of a session.
     """
+    return await _credential_list(conn, p.tenant_id)
+
+
+async def _credential_list(
+    conn: AsyncSession, tenant_id: str | None
+) -> dict:  # type: ignore[type-arg]
     rows = (
         await conn.execute(
             sa.select(
                 t.credentials.c.id,
                 t.credentials.c.provider,
+                t.credentials.c.label,
                 t.credentials.c.key_last4,
                 t.credentials.c.auth_method,
                 t.credentials.c.status,
@@ -264,7 +300,11 @@ async def list_credentials(
                 t.credentials.c.token_expires_at,
                 t.credentials.c.created_by,
                 t.credentials.c.created_at,
-            ).where(t.credentials.c.tenant_id == p.tenant_id)
+            )
+            .where(t.credentials.c.tenant_id == tenant_id)
+            .order_by(
+                t.credentials.c.provider, t.credentials.c.priority, t.credentials.c.created_at
+            )
         )
     ).mappings().all()
 
@@ -278,6 +318,7 @@ async def list_credentials(
             {
                 "id": r["id"],
                 "provider": r["provider"],
+                "label": r["label"],
                 "auth_method": r["auth_method"],
                 "status": r["status"],
                 "last4": r["key_last4"],
@@ -308,7 +349,8 @@ async def set_credential(
 
     Requires a tenant-scoped admin/owner **user session**. The key is encrypted
     at rest with the master key. Only one api_key credential per
-    (tenant, provider) is kept — any existing one is replaced. Writes a
+    (tenant, provider) is kept — any existing one is replaced and keeps its place
+    in the order; a new one goes last. Writes a
     `credential.store` audit entry (last4 only, never the secret). The response
     never contains the secret — only its last 4 characters.
 
@@ -328,15 +370,7 @@ async def set_credential(
         created_by=p.user_id,
         master_key=master,
     )
-    # One credential per (tenant, provider, auth_method): replace any existing api_key.
-    await conn.execute(
-        sa.delete(t.credentials).where(
-            t.credentials.c.tenant_id == p.tenant_id,
-            t.credentials.c.provider == body.provider,
-            t.credentials.c.auth_method == "api_key",
-        )
-    )
-    await conn.execute(sa.insert(t.credentials).values(**row))
+    await store_api_key(conn, row)
     actor_type = actor_type_for(p)
     await audit(
         conn,
@@ -357,6 +391,90 @@ async def set_credential(
         "created_by": row["created_by"],
         "created_at": row["created_at"],
     }
+
+
+@router.put(
+    "/order",
+    response_model=CredentialList,
+    response_description="All of the tenant's credentials in their new order.",
+)
+async def set_credential_order(
+    body: CredentialOrder,
+    p: Principal = Depends(require_session_admin),
+    conn: AsyncSession = Depends(_session),
+) -> dict:  # type: ignore[type-arg]
+    """Set the order in which tasks try a provider's credentials.
+
+    Requires a tenant-scoped admin/owner **user session**. Applies to every
+    container from its next task. A task uses the first credential it can: one
+    that needs a new sign-in, or that the container's driver can't use, is skipped.
+
+    Errors: 409 `credentials_changed` if `credential_ids` is not exactly the
+    provider's current credentials; 400 `validation_error` if the session has no
+    active tenant; 403 `forbidden` if the caller is not a tenant admin/owner or
+    uses an API key instead of a session.
+    """
+    if p.tenant_id is None:
+        raise api_error(400, "validation_error", "A credential belongs to a tenant")
+    current = [r["id"] for r in await ordered_credentials(conn, p.tenant_id, body.provider)]
+    if sorted(current) != sorted(body.credential_ids):
+        raise api_error(
+            409, "credentials_changed",
+            "The credentials changed since they were loaded. Reload and try again.",
+        )
+    await save_order(conn, body.credential_ids)
+    await audit(
+        conn,
+        actor_type=actor_type_for(p),
+        actor_id=p.user_id,
+        action="credential.reorder",
+        target_type="credential",
+        target_id=body.provider,
+        details={"credential_ids": body.credential_ids},
+    )
+    await conn.commit()
+    return await _credential_list(conn, p.tenant_id)
+
+
+@router.patch(
+    "/{cid}",
+    response_model=CredentialView,
+    response_description="The renamed credential (no secrets).",
+)
+async def rename_credential(
+    body: RenameCredential,
+    cid: Annotated[str, Path(description="Id of the credential to rename.")],
+    p: Principal = Depends(require_session_admin),
+    conn: AsyncSession = Depends(_session),
+) -> dict:  # type: ignore[type-arg]
+    """Name a credential, to tell several subscriptions apart.
+
+    Requires a tenant-scoped admin/owner **user session**.
+
+    Errors: 404 `not_found` if the credential does not exist or belongs to
+    another tenant; 400 `validation_error` if the name is longer than 60
+    characters; 403 `forbidden` if the caller is not a tenant admin/owner or uses
+    an API key instead of a session.
+    """
+    listed = (await _credential_list(conn, p.tenant_id))["credentials"]
+    credential = next((c for c in listed if c["id"] == cid), None)
+    if credential is None:
+        raise api_error(404, "not_found", "Credential not found")
+    label = body.label or None
+    await conn.execute(
+        sa.update(t.credentials).where(t.credentials.c.id == cid).values(label=label)
+    )
+    await audit(
+        conn,
+        actor_type=actor_type_for(p),
+        actor_id=p.user_id,
+        action="credential.rename",
+        target_type="credential",
+        target_id=credential["provider"],
+        details={"credential_id": cid},
+    )
+    await conn.commit()
+    return {**credential, "label": label}
 
 
 @router.delete(

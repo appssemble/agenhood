@@ -22,7 +22,7 @@ pytestmark = [
 @pytest.mark.asyncio
 async def test_credentials_nullable_flip_and_index_rename(migrated_db: str) -> None:
     """key_ciphertext / key_last4 must be nullable at head (oauth rows omit them),
-    and the 2-col index must have been replaced by the 3-col method index."""
+    and the 2-col unique index must be gone."""
     from sqlalchemy import text
     from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -48,7 +48,6 @@ async def test_credentials_nullable_flip_and_index_rename(migrated_db: str) -> N
                     text("SELECT indexname FROM pg_indexes WHERE tablename='credentials'")
                 )
             }
-            assert "idx_credentials_tenant_provider_method" in cred_idx, cred_idx
             assert "idx_credentials_tenant_provider" not in cred_idx, (
                 "old 2-col unique index must be dropped"
             )

@@ -15,7 +15,6 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import agentcore.tools  # noqa: F401  registers every built-in tool
-import control_plane.tables as t
 from agentcore.drivers.base import DRIVERS
 from agentcore.models import (
     AgentConfig,
@@ -39,6 +38,7 @@ from control_plane.credentials_service import (
     credential_provider_for,
     decrypt_row,
     model_is_keyless,
+    ordered_credentials,
     provider_for_model,
 )
 from control_plane.env_vars import resolve_env
@@ -429,40 +429,27 @@ def git_event_remote_values(payload: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
-def pick_provider_credential(
+def usable_credentials(
     rows: list[dict],  # type: ignore[type-arg]
     *,
     kill_switch: bool,
     subscription_usable: bool = True,
-) -> str | None:
-    """Choose the auth_method to use for a provider: oauth_subscription → api_key.
+) -> list[dict]:  # type: ignore[type-arg]
+    """The credentials worth trying for a task, in the tenant's order.
 
-    Returns the chosen ``auth_method`` string, or None if nothing is usable.
-    The oauth row is chosen whenever it is active and not kill-switched, EVEN IF
-    its stored access token is stale — ``ensure_fresh_oauth`` refreshes it at
-    submit time. The long-task rule (the token must outlast the task timeout,
-    spec §6.5) is enforced on the FRESH token after refresh, in the submit path,
-    not here — checking the possibly-stale stored token would reject a
-    perfectly refreshable credential.
+    A subscription is kept even if its stored access token is stale:
+    ``ensure_fresh_oauth`` refreshes it at submit time, and the long-task rule
+    (spec §6.5) applies to the fresh token, in the submit path.
 
     ``subscription_usable`` is False when the selected driver cannot consume this
-    provider's subscription (e.g. opencode/vanilla with an anthropic subscription,
-    which has no working backend in those drivers — see driver_can_use_subscription).
-    In that case the oauth row is skipped so we fall back to an API key or report
-    no usable credential, rather than handing the driver a token it will reject.
+    provider's subscription (e.g. opencode/vanilla with an anthropic subscription;
+    see driver_can_use_subscription), so its token would be rejected.
     """
-    oauth = next((r for r in rows if r["auth_method"] == "oauth_subscription"), None)
-    api_key = next((r for r in rows if r["auth_method"] == "api_key"), None)
-    if (
-        subscription_usable
-        and oauth is not None
-        and not kill_switch
-        and oauth.get("status") == "active"
-    ):
-        return "oauth_subscription"
-    if api_key is not None:
-        return "api_key"
-    return None
+    return [
+        r for r in rows
+        if r["auth_method"] == "api_key"
+        or (subscription_usable and not kill_switch and r.get("status") == "active")
+    ]
 
 
 async def forward_to_shim(
@@ -583,6 +570,9 @@ async def resolve_task_credential(
 ) -> tuple[str, str, dict[str, Any], str]:
     """Resolve the LLM credential for a task (spec §4.5). Never persisted.
 
+    Uses the first of the provider's credentials, in the tenant's order, that can
+    run this task.
+
     Per-model keyless rule: only free Zen models (``opencode/*-free``) may run
     without a credential — and even then a stored opencode key is injected when
     present (lifts free-tier rate limits). opencode-go models resolve to the
@@ -592,89 +582,88 @@ async def resolve_task_credential(
     provider = provider_for_model(config.model)
     lookup_provider = credential_provider_for(provider)
     keyless_ok = model_is_keyless(config.model)
-    credential = ""
-    credential_kind = "api_key"
-    credential_meta: dict[str, Any] = {}
-    credential_used = "keyless"
-
     now = datetime.now(UTC)
-    cred_rows = [
-        dict(r)
-        for r in (
-            await session.execute(
-                sa.select(t.credentials).where(
-                    t.credentials.c.tenant_id == tenant_id,
-                    t.credentials.c.provider == lookup_provider,
-                )
-            )
-        ).mappings().all()
-    ]
-    chosen = pick_provider_credential(
-        cred_rows,
+    candidates = usable_credentials(
+        await ordered_credentials(session, tenant_id, lookup_provider),
         kill_switch=settings.oauth_subscription_kill_switch,
         subscription_usable=driver_can_use_subscription(config.driver, lookup_provider),
     )
-    if chosen == "oauth_subscription":
-        from control_plane.oauth_service import OAuthReauthRequired, ensure_fresh_oauth
-
-        master = load_key_from_env()
-        oauth_row = next(
-            r for r in cred_rows if r["auth_method"] == "oauth_subscription"
-        )
-        # Google tokens last an hour, so one is renewed whenever it is too short
-        # for this task, and the refresh token stays out of the container.
-        short_lived = lookup_provider == "antigravity"
-        grace_seconds = settings.oauth_subscription_grace_seconds
-        needed_seconds = timeout_seconds + grace_seconds if short_lived else timeout_seconds
-        has_api_key = any(r["auth_method"] == "api_key" for r in cred_rows)
+    rejection: APIError | None = None
+    for row in candidates:
+        if row["auth_method"] == "api_key":
+            return decrypt_row(row, load_key_from_env()), "api_key", {}, "api_key"
         try:
-            fresh = await ensure_fresh_oauth(
-                session, oauth_row, settings=settings, master_key=master, now=now,
-                min_lifetime=timedelta(seconds=needed_seconds if short_lived else 0),
+            token, meta = await _subscription_token(
+                session, row, settings=settings, config=config,
+                timeout_seconds=timeout_seconds, now=now,
             )
-            await session.commit()
-        except OAuthReauthRequired:
-            await session.commit()
-            chosen = "api_key" if has_api_key else None
-        else:
-            # Long-task rule (spec §6.5): enforce on the FRESH token — it must
-            # outlast the task timeout, else fall back rather than risk it
-            # expiring mid-task.
-            lifetime_seconds = (fresh["expires_at"] - now).total_seconds()
-            if short_lived and lifetime_seconds < needed_seconds:
-                raise api_error(
-                    400, "task_timeout_too_long",
-                    f"{config.driver} tasks can run for at most "
-                    f"{max(0, int(lifetime_seconds - grace_seconds))} seconds, "
-                    "because the subscription token expires after that",
-                    "timeout_seconds",
-                )
-            if lifetime_seconds < needed_seconds:
-                chosen = "api_key" if has_api_key else None
-            else:
-                credential = fresh["access_token"]
-                credential_kind = "oauth_subscription"
-                credential_meta = {
-                    "expires_ms": int(fresh["expires_at"].timestamp() * 1000),
-                }
-                if not short_lived:
-                    credential_meta |= {
-                        "account_id": fresh["account_id"],
-                        "refresh_token": fresh["refresh_token"],
-                        "id_token": fresh.get("id_token"),
-                    }
-                credential_used = "oauth_subscription"
-    if chosen == "api_key":
-        api_row = next(r for r in cred_rows if r["auth_method"] == "api_key")
-        credential = decrypt_row(api_row, load_key_from_env())
-        credential_kind = "api_key"
-        credential_used = "api_key"
-    elif chosen is None and not keyless_ok:
-        raise api_error(
-            400, "no_credential",
-            f"No usable {lookup_provider} credential for this tenant",
+        except _SubscriptionUnusable as exc:
+            rejection = rejection or exc.rejection
+            continue
+        return token, "oauth_subscription", meta, "oauth_subscription"
+    if rejection is not None:
+        raise rejection
+    if keyless_ok:
+        return "", "api_key", {}, "keyless"
+    raise api_error(
+        400, "no_credential",
+        f"No usable {lookup_provider} credential for this tenant",
+    )
+
+
+class _SubscriptionUnusable(Exception):
+    """This subscription cannot run the task; ``rejection`` is the reason worth reporting."""
+
+    def __init__(self, rejection: APIError | None = None) -> None:
+        super().__init__()
+        self.rejection = rejection
+
+
+async def _subscription_token(
+    session: AsyncSession,
+    row: dict[str, Any],
+    *,
+    settings: Settings,
+    config: AgentConfig,
+    timeout_seconds: float,
+    now: datetime,
+) -> tuple[str, dict[str, Any]]:
+    """A fresh access token that outlasts the task, with the driver's metadata."""
+    from control_plane.oauth_service import OAuthReauthRequired, ensure_fresh_oauth
+
+    # Google tokens last an hour, so one is renewed whenever it is too short
+    # for this task, and the refresh token stays out of the container.
+    short_lived = row["provider"] == "antigravity"
+    grace_seconds = settings.oauth_subscription_grace_seconds
+    needed_seconds = timeout_seconds + grace_seconds if short_lived else timeout_seconds
+    try:
+        fresh = await ensure_fresh_oauth(
+            session, row, settings=settings, master_key=load_key_from_env(), now=now,
+            min_lifetime=timedelta(seconds=needed_seconds if short_lived else 0),
         )
-    return credential, credential_kind, credential_meta, credential_used
+    except OAuthReauthRequired:
+        await session.commit()
+        raise _SubscriptionUnusable() from None
+    await session.commit()
+    # Long-task rule (spec §6.5): the fresh token must outlast the task timeout,
+    # rather than risk it expiring mid-task.
+    lifetime_seconds = (fresh["expires_at"] - now).total_seconds()
+    if lifetime_seconds < needed_seconds:
+        raise _SubscriptionUnusable(api_error(
+            400, "task_timeout_too_long",
+            f"{config.driver} tasks can run for at most "
+            f"{max(0, int(lifetime_seconds - grace_seconds))} seconds, "
+            "because the subscription token expires after that",
+            "timeout_seconds",
+        ) if short_lived else None)
+    meta: dict[str, Any] = {"expires_ms": int(fresh["expires_at"].timestamp() * 1000)}
+    if not short_lived:
+        meta |= {
+            "account_id": fresh["account_id"],
+            "refresh_token": fresh["refresh_token"],
+            "id_token": fresh.get("id_token"),
+        }
+    return fresh["access_token"], meta
 
 
 async def submit_task_core(

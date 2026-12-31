@@ -53,7 +53,7 @@ describe("wire types match index §4/§6.2", () => {
       active_tenant_id: null, tenants: [],
     };
     const status: TaskStatus = "completed";
-    const cred: Credential = { id: "cred_1", provider: "anthropic", last4: "abcd", created_by: "Davis", created_at: "2026-05-20T10:00:00Z", auth_method: "api_key", status: "active", account_tail: null, expires_at: null };
+    const cred: Credential = { id: "cred_1", provider: "anthropic", last4: "abcd", created_by: "Davis", created_at: "2026-05-20T10:00:00Z", auth_method: "api_key", status: "active", label: null, account_tail: null, expires_at: null };
     expect([k.key, me.role, status, cred.provider]).toEqual(["tk_live_secret", "admin", "completed", "anthropic"]);
   });
 });
